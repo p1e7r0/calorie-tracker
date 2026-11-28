@@ -1,10 +1,7 @@
 import "server-only";
 import { McpServer } from "@modelcontextprotocol/server";
-import { after } from "next/server";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { database } from "@/db";
-import { type diaryEntry, measurement } from "@/db/schema";
+import type { diaryEntry } from "@/db/schema";
 import {
   connectorInstructions,
   describeContainer,
@@ -45,10 +42,10 @@ import {
 } from "./diary-entries";
 import { archiveOwnFood, editFood, insertFood, markFoodFavorite } from "./food-writes";
 import { getFoodDetail, getLoggableFood, recentFoods, searchFoods, visibleFoodIdsByRequested } from "./foods";
-import { runCoachWeighIn } from "./coach";
 import { listIncompleteDays, setIncompleteDay } from "./incomplete-days";
 import { changeRecharge, getRechargeState } from "./recharge-days";
 import { listMeasurements, type MeasurementInput, removeMeasurement, writeMeasurement } from "./measurements";
+import { logWeighIn } from "./weigh-in";
 import {
   fetchOpenFoodFactsProduct,
   findVisibleFoodByBarcode,
@@ -727,25 +724,13 @@ export function createClaudeConnectorServer(userId: string) {
     },
     async ({ day, ...values }) => {
       try {
-        const measuredOn = day ?? todayIsoDate();
-        const [duplicate] = await database
-          .select({ id: measurement.id })
-          .from(measurement)
-          .where(
-            and(
-              eq(measurement.userId, userId),
-              eq(measurement.measuredOn, measuredOn),
-              eq(measurement.weightKg, values.weightKg),
-            ),
-          );
-        const measurementId = duplicate?.id ?? (await writeMeasurement(userId, { ...values, measuredOn }));
-        if (!duplicate) after(() => runCoachWeighIn(userId, measuredOn));
+        const result = await logWeighIn(userId, { ...values, measuredOn: day ?? todayIsoDate() }, { source: "connector" });
         return textResult({
-          logged: !duplicate,
-          measurementId,
-          day: measuredOn,
-          weightKg: values.weightKg,
-          trend: describeWeightTrend(await weights(userId)),
+          logged: result.logged,
+          measurementId: result.measurementId,
+          day: result.day,
+          weightKg: result.weightKg,
+          trend: result.trend,
         });
       } catch (error) {
         return errorResult(error);

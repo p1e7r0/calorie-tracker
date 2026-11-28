@@ -14,7 +14,7 @@ function failure(error: unknown): { ok: false; error: string } {
 export async function createShortcutToken(): Promise<ActionResult<{ token: string }>> {
   try {
     const userId = await requireUserId();
-    const token = await createApiToken(userId);
+    const token = await createApiToken(userId, "shortcut");
     refresh();
     return { ok: true, data: { token } };
   } catch (error) {
@@ -25,7 +25,7 @@ export async function createShortcutToken(): Promise<ActionResult<{ token: strin
 export async function revokeShortcutToken(): Promise<ActionResult> {
   try {
     const userId = await requireUserId();
-    await deleteApiTokens(userId);
+    await deleteApiTokens(userId, "shortcut");
     refresh();
     return { ok: true, data: undefined };
   } catch (error) {

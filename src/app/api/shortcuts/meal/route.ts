@@ -12,7 +12,7 @@ function reply(message: string, status: number) {
 }
 
 async function authenticate(request: Request) {
-  return authenticateApiToken(request.headers.get("authorization"));
+  return authenticateApiToken(request.headers.get("authorization"), "shortcut");
 }
 
 const unauthenticatedMessage = "Il token non è valido. Creane uno nuovo in Bilancia, Profilo, Impostazioni.";
