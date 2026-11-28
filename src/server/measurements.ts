@@ -56,9 +56,10 @@ export const measurementSchema = z.object({
 
 export type MeasurementInput = z.input<typeof measurementSchema>;
 
-export async function writeMeasurement(userId: string, input: MeasurementInput) {
-  const { id, ...parsed } = measurementSchema.parse(input);
-  const values = {
+export type MeasurementOrigin = { source: string; measuredAt?: Date };
+
+function measurementValues(parsed: z.output<typeof measurementSchema>) {
+  return {
     measuredOn: parsed.measuredOn,
     weightKg: parsed.weightKg,
     bodyFatPercent: parsed.bodyFatPercent ?? null,
@@ -70,6 +71,11 @@ export async function writeMeasurement(userId: string, input: MeasurementInput) 
     hipCm: parsed.hipCm ?? null,
     note: parsed.note || null,
   };
+}
+
+export async function writeMeasurement(userId: string, input: MeasurementInput) {
+  const { id, ...parsed } = measurementSchema.parse(input);
+  const values = measurementValues(parsed);
   if (id) {
     const [updated] = await database
       .update(measurement)
@@ -84,6 +90,20 @@ export async function writeMeasurement(userId: string, input: MeasurementInput) 
     .values({ ...values, userId })
     .returning({ id: measurement.id });
   return created.id;
+}
+
+export async function insertMeasurementOnce(
+  userId: string,
+  input: Omit<MeasurementInput, "id">,
+  origin?: MeasurementOrigin,
+) {
+  const values = measurementValues(measurementSchema.parse(input));
+  const [created] = await database
+    .insert(measurement)
+    .values({ ...values, userId, source: origin?.source, measuredAt: origin?.measuredAt })
+    .onConflictDoNothing({ target: [measurement.userId, measurement.source, measurement.measuredAt] })
+    .returning({ id: measurement.id });
+  return created?.id ?? null;
 }
 
 export async function removeMeasurement(userId: string, measurementId: string) {

@@ -8,6 +8,7 @@ import { CookwareSettings } from "@/components/cookware/cookware-settings";
 import { AccountSummary } from "@/components/profile/account-summary";
 import { AdaptiveGoalCard } from "@/components/profile/adaptive-goal-card";
 import { ClaudeConnectorSettings } from "@/components/profile/claude-connector-settings";
+import { HomeAssistantSettings } from "@/components/profile/home-assistant-settings";
 import { DeleteAccountButton } from "@/components/profile/delete-account-button";
 import { ReminderSettings } from "@/components/profile/reminder-settings";
 import { SiriShortcutSettings } from "@/components/profile/siri-shortcut-settings";
@@ -108,6 +109,14 @@ export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
                 </Suspense>
               </section>
             ) : null}
+            <section aria-labelledby="home-assistant-heading" className="flex flex-col gap-2">
+              <h2 id="home-assistant-heading" className="text-sm font-medium text-muted-foreground">
+                Home Assistant
+              </h2>
+              <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+                <HomeAssistant />
+              </Suspense>
+            </section>
             <section aria-labelledby="theme-heading" className="flex flex-col gap-2">
               <h2 id="theme-heading" className="text-sm font-medium text-muted-foreground">
                 Tema
@@ -214,10 +223,22 @@ async function ClaudeConnector() {
 
 async function SiriShortcut() {
   const user = await getCurrentUser();
-  const token = await getApiTokenInfo(user.id);
+  const token = await getApiTokenInfo(user.id, "shortcut");
   return (
     <SiriShortcutSettings
       endpointUrl={`${applicationUrl}/api/shortcuts/meal`}
+      tokenCreatedAt={token?.createdAt.toISOString() ?? null}
+      tokenLastUsedAt={token?.lastUsedAt?.toISOString() ?? null}
+    />
+  );
+}
+
+async function HomeAssistant() {
+  const user = await getCurrentUser();
+  const token = await getApiTokenInfo(user.id, "weight_ingest");
+  return (
+    <HomeAssistantSettings
+      endpointUrl={`${applicationUrl}/api/weights/ingest`}
       tokenCreatedAt={token?.createdAt.toISOString() ?? null}
       tokenLastUsedAt={token?.lastUsedAt?.toISOString() ?? null}
     />

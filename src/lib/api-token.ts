@@ -2,6 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 
 export const apiTokenPrefix = "blc_";
 
+export const apiTokenScopes = ["shortcut", "weight_ingest"] as const;
+
+export type ApiTokenScope = (typeof apiTokenScopes)[number];
+
 const tokenPattern = /^blc_[A-Za-z0-9_-]{43}$/;
 
 export function generateApiToken() {

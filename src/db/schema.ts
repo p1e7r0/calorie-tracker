@@ -359,9 +359,14 @@ export const measurement = pgTable(
     waistCm: real(),
     hipCm: real(),
     note: text(),
+    source: text().notNull().default("app"),
+    measuredAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index("measurement_user_day_index").on(table.userId, table.measuredOn)],
+  (table) => [
+    index("measurement_user_day_index").on(table.userId, table.measuredOn),
+    uniqueIndex("measurement_source_instant_unique").on(table.userId, table.source, table.measuredAt),
+  ],
 );
 
 export const incompleteDay = pgTable(
@@ -432,12 +437,13 @@ export const apiToken = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     tokenHash: text().notNull(),
+    scope: text().notNull().default("shortcut"),
     lastUsedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex("api_token_hash_unique").on(table.tokenHash),
-    uniqueIndex("api_token_user_unique").on(table.userId),
+    uniqueIndex("api_token_user_scope_unique").on(table.userId, table.scope),
   ],
 );
 

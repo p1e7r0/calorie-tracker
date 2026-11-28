@@ -143,6 +143,10 @@ Con `ANTHROPIC_API_KEY` impostata, Profilo › Impostazioni › Siri crea un tok
 
 Ogni pasto usa al massimo 2 delle 40 richieste AI giornaliere.
 
+## Home Assistant
+
+Profilo › Impostazioni › Home Assistant crea un token che vale solo per `POST /api/weights/ingest`: Home Assistant ci manda il peso letto da una bilancia smart e Bilancia registra la prima pesata del giorno. Endpoint, `rest_command` e automazione da incollare sono in [docs/home-assistant.md](docs/home-assistant.md).
+
 ## Deploy su Vercel
 
 Produzione: https://bilancia-cyan.vercel.app (progetto `bilancia`, funzioni in `fra1` accanto al database Neon).
