@@ -164,12 +164,12 @@ I flag sono costanti booleane calcolate all'avvio, non funzioni.
 - Aggiungere la voce in `docs/tasks.md` (anche per i fix), aggiornare "Stato attuale", "Punti aperti e idee" e "Cronologia" in `CONTEXT.md`, e `docs/spec.md` se cambia una decisione. Committare nello stesso branch prima del merge.
 
 ## Deploy
-- Dettagli del progetto (URL, regione, cron, variabili impostate) in `CONTEXT.md` › "Dati e infrastruttura". Scope sempre personale `p1e7r0s-projects`, mai il team Rentobuy.
+- Dettagli del progetto (URL, regione, cron, variabili impostate) in `CONTEXT.md` › "Dati e infrastruttura". Il progetto Vercel `bilancia` è nel team `rentobuy` (scope `--scope rentobuy`), non nello spazio personale `p1e7r0s-projects`, dove il CLI risponde `project_not_found`. Solo Vercel: su Neon l'organizzazione resta quella personale.
 - Il progetto Vercel è collegato al repository GitHub: ogni push di `main` fa il deploy in produzione, quindi deploy = push di `main`.
 - Deploy in produzione senza chiedere conferma, a fine task dopo le verifiche (decisione Q3, aggiornata il 2026-10-31).
-- Procedura: merge in `main` → se ci sono migrazioni `pnpm db:migrate:production` **prima** del push (il deploy parte subito e il codice nuovo non deve girare su uno schema vecchio) → push di `main` → a deploy finito (`npx vercel@64.3.1 ls bilancia --scope p1e7r0s-projects`) smoke test su https://bilancia-cyan.vercel.app.
+- Procedura: merge in `main` → se ci sono migrazioni `pnpm db:migrate:production` **prima** del push (il deploy parte subito e il codice nuovo non deve girare su uno schema vecchio) → push di `main` → a deploy finito (`npx vercel@64.3.1 ls bilancia --scope rentobuy`) smoke test su https://bilancia-cyan.vercel.app.
 - Deploy dal CLI solo come riserva: carica la cartella locale, non un commit, quindi solo da `main` con `git status` pulito, dopo il merge.
-- Se manca `.vercel/project.json` (è in `.gitignore`): `npx vercel@64.3.1 link --scope p1e7r0s-projects --project bilancia`.
+- Se manca `.vercel/project.json` (è in `.gitignore`): `npx vercel@64.3.1 link --scope rentobuy --project bilancia`.
 - Non eseguire `vercel env pull` su `.env.local`: sovrascriverebbe la configurazione del branch dev con quella di produzione.
 - Smoke test in produzione con utenti `smoke-test-*@example.com` che si cancellano alla fine (Profilo › Impostazioni › Elimina l'account). In produzione c'è un solo utente reale: non toccare i suoi dati.
 - Nuove variabili: impostarle su Vercel per nome (`npx vercel env add <NOME> production`, `preview` se servono anche ai preview).

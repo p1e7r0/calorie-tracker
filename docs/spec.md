@@ -57,7 +57,7 @@ Applicazione per misurare le calorie nel modo più semplice e diretto possibile.
 ## Infrastruttura
 
 - Neon: progetto `calorie-tracker` nell'organizzazione personale del proprietario (id con `npx neonctl projects list`), regione `aws-eu-central-1`, Postgres 18. Branch `main` (produzione) e `dev` (sviluppo). Schema e catalogo comune (1080 alimenti) già presenti su entrambi.
-- Vercel: progetto `bilancia` nello spazio personale `p1e7r0s-projects` (Hobby), produzione su https://bilancia-cyan.vercel.app. Funzioni in `fra1` (Francoforte), accanto al database. Deploy automatico a ogni push di `main` su GitHub (integrazione Git dal 2026-10-21; prima solo dalla CLI, che resta come riserva); `.vercelignore` esclude i file `.env*`. Le variabili impostate e quelle mancanti sono elencate in `CONTEXT.md` › «Dati e infrastruttura».
+- Vercel: progetto `bilancia` nel team `rentobuy` (Pro), produzione su https://bilancia-cyan.vercel.app. Funzioni in `fra1` (Francoforte), accanto al database. Deploy automatico a ogni push di `main` su GitHub (integrazione Git dal 2026-10-21; prima solo dalla CLI, che resta come riserva); `.vercelignore` esclude i file `.env*`. Le variabili impostate e quelle mancanti sono elencate in `CONTEXT.md` › «Dati e infrastruttura».
 - Strumenti per gli agenti: skill Neon (`neon`, `neon-postgres`, `neon-postgres-branches`) in `.claude/skills/`, server MCP Neon con OAuth in `.mcp.json`.
 - Sviluppo locale alternativo: Postgres 17 in Docker (`docker-compose.yml`, porta 5433).
 
