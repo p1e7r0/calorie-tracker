@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull } from "drizzle-orm";
 import { database } from "@/db";
 import { coachMessage } from "@/db/schema";
+import { rejectionDays } from "@/lib/coach/variety";
 
 export async function listCoachMessages(userId: string, limit = 60) {
   return database
@@ -30,11 +31,19 @@ export async function setCoachMessageRejected(userId: string, id: string, reject
   if (!updated) throw new Error("Messaggio non trovato.");
 }
 
-export async function listRejectedCoachTexts(userId: string, limit = 8) {
+export async function listRejectedCoachTexts(userId: string, now = new Date(), limit = 8) {
+  const since = new Date(now.getTime() - rejectionDays * 86_400_000);
   const rows = await database
     .select({ text: coachMessage.text })
     .from(coachMessage)
-    .where(and(eq(coachMessage.userId, userId), isNotNull(coachMessage.rejectedAt), isNotNull(coachMessage.text)))
+    .where(
+      and(
+        eq(coachMessage.userId, userId),
+        isNotNull(coachMessage.rejectedAt),
+        gte(coachMessage.rejectedAt, since),
+        isNotNull(coachMessage.text),
+      ),
+    )
     .orderBy(desc(coachMessage.rejectedAt))
     .limit(limit);
   return rows.map((row) => row.text ?? "");

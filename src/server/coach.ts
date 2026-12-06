@@ -14,8 +14,17 @@ import { drawLevel, levelProbabilitiesFromEnvironment, resolveLevel } from "@/li
 import { coachSystemPrompt } from "@/lib/coach/prompt";
 import { proteinStreak } from "@/lib/coach/streak";
 import { cleanCoachText, coachTitles, notificationMaximumLength, shortenToLength } from "@/lib/coach/text";
+import {
+  callbackProbability,
+  coachTones,
+  pastSins,
+  pickDifferent,
+  pickLength,
+  timeContext,
+  weeklyFormats,
+} from "@/lib/coach/variety";
 import { coachWeight } from "@/lib/coach/weight";
-import { addDays, currentTime, todayIsoDate } from "@/lib/nutrition/days";
+import { addDays, currentHour, currentTime, todayIsoDate } from "@/lib/nutrition/days";
 import type { MealType } from "@/lib/nutrition/meals";
 import { weeklyBudget } from "@/lib/nutrition/weekly-budget";
 import { weekStart } from "@/lib/nutrition/weeks";
@@ -100,7 +109,7 @@ async function loadContext(userId: string, today: string) {
           fat: diaryEntry.fat,
         })
         .from(diaryEntry)
-        .where(and(eq(diaryEntry.userId, userId), gte(diaryEntry.day, start), lte(diaryEntry.day, today)))
+        .where(and(eq(diaryEntry.userId, userId), gte(diaryEntry.day, addDays(today, -13)), lte(diaryEntry.day, today)))
         .orderBy(asc(diaryEntry.createdAt)),
       database
         .select()
@@ -117,7 +126,8 @@ async function loadContext(userId: string, today: string) {
     rechargeEvents,
     recharge,
     measurements,
-    weekEntries,
+    recentEntries: weekEntries,
+    weekEntries: weekEntries.filter((entry) => entry.day >= start),
     todayEntries: weekEntries.filter((entry) => entry.day === today),
     messages,
     rejectedTexts,
@@ -191,17 +201,17 @@ export async function runCoach(
     streak,
     deliveredKeys: new Set(sentMessages.flatMap((message) => message.eventKeys)),
   });
-  const level =
-    kind === "weekly_report"
-      ? "fierce"
-      : resolveLevel({
-          drawn: drawLevel(levelProbabilities, Math.random()),
-          events,
-          allowSilence: kind === "notification",
-        });
-  const previousFormat = messages
-    .map((message) => (message.input as { formato?: unknown } | null)?.formato)
-    .find((format): format is string => typeof format === "string");
+  const level = resolveLevel({
+    drawn: drawLevel(levelProbabilities, Math.random()),
+    events,
+    allowSilence: kind === "notification",
+  });
+  const previousValue = (field: string) =>
+    messages
+      .map((message) => (message.input as Record<string, unknown> | null)?.[field])
+      .find((value): value is string => typeof value === "string") ?? null;
+  const previousFormat = previousValue("formato");
+  const isNotification = kind === "notification";
   const input = buildCoachInput({
     kind,
     today,
@@ -211,7 +221,21 @@ export async function runCoach(
     foods: context.todayEntries,
     moment: kind === "notification" ? (justLoggedMeal ? "dopo_pasto" : "sera") : null,
     justLoggedMeal,
-    format: kind === "notification" ? pickFormat(previousFormat ?? null, Math.random()) : null,
+    format: isNotification ? pickFormat(previousFormat, Math.random()) : null,
+    variety: {
+      ...(isNotification
+        ? {
+            tono: pickDifferent(coachTones, previousValue("tono"), Math.random()),
+            lunghezza: pickLength(Math.random()),
+            richiamo_tormentone: Math.random() < callbackProbability,
+          }
+        : {}),
+      ...(kind === "weekly_report"
+        ? { formato_resoconto: pickDifferent(weeklyFormats, previousValue("formato_resoconto"), Math.random()) }
+        : {}),
+      contesto: timeContext(today, currentHour(now)),
+      peccati_recenti: pastSins(context.recentEntries, today),
+    },
     weekly: weeklyBudget({
       day: today,
       targetKcal: targets.kcal,

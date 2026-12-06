@@ -11,6 +11,7 @@ import {
   type RechargeStatus,
 } from "./recharge";
 import type { ProteinStreak } from "./streak";
+import type { CoachVariety } from "./variety";
 import type { ArrivalReason, CoachWeight, WeightTrendDirection } from "./weight";
 
 export const coachMessageKinds = ["notification", "weigh_in", "weekly_report"] as const;
@@ -180,6 +181,7 @@ export type CoachSnapshot = {
   moment: "dopo_pasto" | "sera" | null;
   justLoggedMeal: MealType | null;
   format: CoachFormat | null;
+  variety: CoachVariety | null;
   weekly: WeeklyBudget;
   recharge: RechargeState;
   streak: ProteinStreak;
@@ -243,6 +245,7 @@ export function buildCoachInput(snapshot: CoachSnapshot) {
     tipo: kindLabels[snapshot.kind],
     ...(snapshot.moment ? { momento: snapshot.moment } : {}),
     ...(snapshot.format ? { formato: snapshot.format } : {}),
+    ...(snapshot.variety ?? {}),
     ora: snapshot.time,
     oggi: {
       kcal: roundKcal(todayTotals.kcal),
