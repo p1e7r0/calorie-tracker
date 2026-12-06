@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weeklyBudget } from "../nutrition/weekly-budget";
-import { buildCoachInput, coachEvents, coachFormats, pickFormat, topFoodsByKcal, weeklyReportStats } from "./input";
+import { buildCoachInput, coachEvents, topFoodsByKcal, weeklyReportStats } from "./input";
 import { coachSystemPrompt } from "./prompt";
 import type { RechargeState } from "./recharge";
 import type { ProteinStreak } from "./streak";
@@ -15,15 +15,6 @@ const recharge = (status: RechargeState["status"]): RechargeState => ({
 });
 
 const streak: ProteinStreak = { days: 5, startDay: "2026-11-04", todayReached: true, milestone: 5, brokenDays: null };
-
-describe("pickFormat", () => {
-  it("never repeats the previous format", () => {
-    for (const random of [0, 0.3, 0.6, 0.999]) {
-      expect(pickFormat("battuta_secca", random)).not.toBe("battuta_secca");
-    }
-    expect(coachFormats).toContain(pickFormat(null, 0.999));
-  });
-});
 
 describe("topFoodsByKcal", () => {
   it("sums the entries by name and sorts them by kcal", () => {

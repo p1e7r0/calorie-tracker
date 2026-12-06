@@ -59,11 +59,6 @@ export const coachFormats = [
 ] as const;
 export type CoachFormat = (typeof coachFormats)[number];
 
-export function pickFormat(previous: string | null, random: number): CoachFormat {
-  const choices = coachFormats.filter((format) => format !== previous);
-  return choices[Math.min(choices.length - 1, Math.floor(random * choices.length))];
-}
-
 export type CoachFoodEntry = {
   meal: MealType;
   label: string;

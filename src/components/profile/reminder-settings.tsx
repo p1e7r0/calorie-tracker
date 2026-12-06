@@ -189,8 +189,8 @@ export function ReminderSettings({
           <span>
             <span className="block font-medium">Coach sarcastico</span>
             <span className="block text-muted-foreground">
-              Una frecciata dopo colazione, pranzo e cena, una a fine giornata, un commento alla pesata e il resoconto
-              della domenica sera
+              Frecciate su quello che mangi dopo i pasti e a fine giornata, un commento alla pesata e il resoconto della
+              domenica sera
             </span>
           </span>
           <Switch

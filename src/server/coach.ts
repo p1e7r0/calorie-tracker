@@ -7,7 +7,7 @@ import {
   type CoachMessageKind,
   buildCoachInput,
   coachEvents,
-  pickFormat,
+  coachFormats,
   weeklyReportStats,
 } from "@/lib/coach/input";
 import { drawLevel, levelProbabilitiesFromEnvironment, resolveLevel } from "@/lib/coach/level";
@@ -20,7 +20,9 @@ import {
   pastSins,
   pickDifferent,
   pickLength,
+  skipsMeal,
   timeContext,
+  unannouncedRecords,
   weeklyFormats,
 } from "@/lib/coach/variety";
 import { coachRecords, lastTwoWeeks } from "@/lib/coach/records";
@@ -169,11 +171,11 @@ export async function runCoach(
 
   const todaysMessages = messages.filter((message) => message.day === today);
   if (slot && todaysMessages.some((message) => message.slot === slot)) return "duplicate";
-  if (kind === "weigh_in" && todaysMessages.some((message) => message.kind === "weigh_in" && message.sent)) {
+  if (kind === "weigh_in" && todaysMessages.some((message) => message.kind === "weigh_in")) {
     return "duplicate";
   }
-  const sentToday = todaysMessages.filter((message) => message.sent && message.kind !== "weekly_report").length;
-  if (kind !== "weekly_report" && sentToday >= dailyNotificationLimit) return "limit";
+  const notificationsToday = todaysMessages.filter((message) => message.sent && message.kind === "notification").length;
+  if (kind === "notification" && notificationsToday >= dailyNotificationLimit) return "limit";
 
   const targets = { kcal: settings.targetKcal, proteinG: settings.targetProteinG };
   const totals = context.dailyTotals.find((row) => row.day === today);
@@ -223,7 +225,7 @@ export async function runCoach(
     foods: context.todayEntries,
     moment: kind === "notification" ? (justLoggedMeal ? "dopo_pasto" : "sera") : null,
     justLoggedMeal,
-    format: isNotification ? pickFormat(previousFormat, Math.random()) : null,
+    format: isNotification ? pickDifferent(coachFormats, previousFormat, Math.random()) : null,
     variety: {
       ...(kind !== "weekly_report" ? { tono: pickDifferent(coachTones, previousValue("tono"), Math.random()) } : {}),
       ...(isNotification
@@ -235,13 +237,18 @@ export async function runCoach(
       contesto: timeContext(today, currentHour(now)),
       peccati_recenti: pastSins(context.recentEntries, today),
       ultimi_14_giorni: lastTwoWeeks(today, context.dailyTotals, context.incompleteDays),
-      record: coachRecords({
-        today,
-        dailyTotals: context.dailyTotals,
-        targetProteinG: targets.proteinG,
-        currentStreakDays: streak.days,
-        incompleteDays: context.incompleteDays,
-      }),
+      record: unannouncedRecords(
+        coachRecords({
+          today,
+          dailyTotals: context.dailyTotals,
+          targetProteinG: targets.proteinG,
+          currentStreakDays: streak.days,
+          incompleteDays: context.incompleteDays,
+        }),
+        todaysMessages
+          .filter((message) => message.sent)
+          .map((message) => (message.input as { record?: unknown } | null)?.record ?? null),
+      ),
     },
     weekly: weeklyBudget({
       day: today,
@@ -274,9 +281,40 @@ export async function runCoach(
   });
   const [claimed] = await database
     .insert(coachMessage)
-    .values({ userId, kind, day: today, slot, level, input })
+    .values({ userId, kind, day: today, slot: slot ?? (kind === "weigh_in" ? "weigh-in" : null), level, input })
+    .onConflictDoNothing()
     .returning({ id: coachMessage.id });
+  if (!claimed) return "duplicate";
   if (level === "silence") return "silence";
+  try {
+    return await deliverCoachMessage({ userId, claimedId: claimed.id, context, targets, settings, input, kind, events, weight });
+  } catch (error) {
+    await database.delete(coachMessage).where(eq(coachMessage.id, claimed.id));
+    throw error;
+  }
+}
+
+async function deliverCoachMessage({
+  userId,
+  claimedId,
+  context,
+  targets,
+  settings,
+  input,
+  kind,
+  events,
+  weight,
+}: {
+  userId: string;
+  claimedId: string;
+  context: { name: string };
+  targets: { kcal: number; proteinG: number };
+  settings: { targetWeightKg: number | null };
+  input: object;
+  kind: CoachMessageKind;
+  events: readonly { key: string }[];
+  weight: { target: { arrivalDay: string | null } | null };
+}): Promise<CoachOutcome> {
   const system = coachSystemPrompt({
     name: context.name,
     targetKcal: targets.kcal,
@@ -299,7 +337,7 @@ export async function runCoach(
       eventKeys: sent ? events.map((event) => event.key) : [],
       arrivalDay: weight.target?.arrivalDay ?? null,
     })
-    .where(eq(coachMessage.id, claimed.id));
+    .where(eq(coachMessage.id, claimedId));
   return sent ? "sent" : "not-delivered";
 }
 
@@ -334,7 +372,7 @@ export async function runCoachWeighIn(userId: string, measuredOn: string) {
 
 export function scheduleMealCoach(userId: string, day: string, meal: MealType) {
   if (!isCoachAvailable || !coachedMeals.includes(meal) || day !== todayIsoDate()) return;
-  if (Math.random() < mealSkipProbability) return;
+  if (skipsMeal(userId, day, meal, mealSkipProbability)) return;
   const delay =
     mealDelayMilliseconds.minimum + Math.random() * (mealDelayMilliseconds.maximum - mealDelayMilliseconds.minimum);
   after(async () => {

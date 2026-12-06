@@ -5,7 +5,7 @@ import {
   type CoachFoodEntry,
   type CoachFormat,
   type CoachMessageKind,
-  pickFormat,
+  coachFormats,
 } from "../src/lib/coach/input";
 import { coachSystemPrompt } from "../src/lib/coach/prompt";
 import type { RechargeState } from "../src/lib/coach/recharge";
@@ -135,7 +135,7 @@ async function main() {
     const todayProtein = scenario.foods.reduce((sum, entry) => sum + entry.protein, 0);
     const totals = [...dailyTotals, { day: today, kcal: todayKcal, protein: todayProtein }];
     const isNotification = scenario.kind === "notification";
-    const format: CoachFormat | null = isNotification ? pickFormat(previousFormat, Math.random()) : null;
+    const format: CoachFormat | null = isNotification ? pickDifferent(coachFormats, previousFormat, Math.random()) : null;
     const tone: CoachTone | undefined = scenario.kind !== "weekly_report" ? pickDifferent(coachTones, previousTone, Math.random()) : undefined;
     const weeklyFormat: WeeklyFormat | undefined = scenario.kind === "weekly_report" ? pickDifferent(weeklyFormats, previousWeekly, Math.random()) : undefined;
     const level = levels[Math.floor(Math.random() * levels.length)];

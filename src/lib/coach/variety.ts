@@ -122,3 +122,29 @@ export type CoachVariety = {
   ultimi_14_giorni?: { giorno: string; kcal: number | null; proteine_g: number | null }[];
   record?: { proteine_massime: boolean; kcal_massime: boolean; serie_piu_lunga: boolean };
 };
+
+export function stableFraction(key: string) {
+  let hash = 2166136261;
+  for (const character of key) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) / 4294967296;
+}
+
+export function skipsMeal(userId: string, day: string, meal: string, probability: number) {
+  return stableFraction(`${userId}:${day}:${meal}`) < probability;
+}
+
+export function unannouncedRecords(
+  records: { proteine_massime: boolean; kcal_massime: boolean; serie_piu_lunga: boolean },
+  announcedToday: readonly unknown[],
+) {
+  const announced = (key: keyof typeof records) =>
+    announcedToday.some((value) => (value as Partial<typeof records> | null)?.[key] === true);
+  return {
+    proteine_massime: records.proteine_massime && !announced("proteine_massime"),
+    kcal_massime: records.kcal_massime && !announced("kcal_massime"),
+    serie_piu_lunga: records.serie_piu_lunga && !announced("serie_piu_lunga"),
+  };
+}

@@ -1,0 +1,3 @@
+ALTER TABLE "coach_message" ADD COLUMN "rejected_at" timestamp with time zone;--> statement-breakpoint
+DELETE FROM "coach_message" AS "duplicate" USING "coach_message" AS "kept" WHERE "duplicate"."slot" IS NOT NULL AND "duplicate"."user_id" = "kept"."user_id" AND "duplicate"."day" = "kept"."day" AND "duplicate"."slot" = "kept"."slot" AND ("duplicate"."created_at", "duplicate"."id") > ("kept"."created_at", "kept"."id");--> statement-breakpoint
+CREATE UNIQUE INDEX "coach_message_user_day_slot_unique" ON "coach_message" USING btree ("user_id","day","slot") WHERE "coach_message"."slot" is not null;

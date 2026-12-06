@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { dayPart, easterSunday, holidayName, pastSins, pickDifferent, pickLength, timeContext, weeklyFormats } from "./variety";
+import {
+  dayPart,
+  easterSunday,
+  holidayName,
+  pastSins,
+  pickDifferent,
+  pickLength,
+  skipsMeal,
+  stableFraction,
+  timeContext,
+  unannouncedRecords,
+  weeklyFormats,
+} from "./variety";
 
 describe("pickDifferent", () => {
   it("never returns the previous choice", () => {
@@ -51,5 +63,26 @@ describe("pastSins", () => {
       1,
     );
     expect(sins).toEqual([{ giorno: "martedì", giorni_fa: 5, nome: "Patatine", kcal: 540, grassi_g: 34 }]);
+  });
+});
+
+describe("skipsMeal", () => {
+  it("gives the same answer for the same meal and spreads across meals", () => {
+    expect(skipsMeal("user", "2026-12-06", "lunch", 0.3)).toBe(skipsMeal("user", "2026-12-06", "lunch", 0.3));
+    const fractions = Array.from({ length: 400 }, (_, index) => stableFraction(`user:${index}:lunch`));
+    const skipped = fractions.filter((fraction) => fraction < 0.3).length;
+    expect(skipped).toBeGreaterThan(80);
+    expect(skipped).toBeLessThan(160);
+  });
+});
+
+describe("unannouncedRecords", () => {
+  it("drops records already announced today", () => {
+    const records = { proteine_massime: true, kcal_massime: true, serie_piu_lunga: false };
+    expect(unannouncedRecords(records, [{ kcal_massime: true }, null])).toEqual({
+      proteine_massime: true,
+      kcal_massime: false,
+      serie_piu_lunga: false,
+    });
   });
 });
