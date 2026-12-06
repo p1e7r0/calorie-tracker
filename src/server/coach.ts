@@ -8,6 +8,7 @@ import {
   buildCoachInput,
   coachEvents,
   coachFormats,
+  storedCoachInput,
   weeklyReportStats,
 } from "@/lib/coach/input";
 import {
@@ -315,7 +316,7 @@ export async function runCoach(
   }
   const [claimed] = await database
     .insert(coachMessage)
-    .values({ userId, kind, day: today, slot: claimSlot, level, input })
+    .values({ userId, kind, day: today, slot: claimSlot, level, input: storedCoachInput(input) })
     .onConflictDoNothing()
     .returning({ id: coachMessage.id });
   if (!claimed) return "duplicate";

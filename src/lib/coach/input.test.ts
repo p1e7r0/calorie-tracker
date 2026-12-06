@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weeklyBudget } from "../nutrition/weekly-budget";
-import { buildCoachInput, coachEvents, topFoodsByKcal, weeklyReportStats } from "./input";
+import { buildCoachInput, coachEvents, storedCoachInput, topFoodsByKcal, weeklyReportStats } from "./input";
 import { coachSystemPrompt } from "./prompt";
 import type { RechargeState } from "./recharge";
 import type { ProteinStreak } from "./streak";
@@ -209,5 +209,24 @@ describe("coachSystemPrompt", () => {
     expect(coachSystemPrompt({ name: "Anna", targetKcal: 1800, targetProteinG: 120, targetWeightKg: null })).toContain(
       "obiettivo: peso obiettivo non impostato",
     );
+  });
+});
+
+describe("storedCoachInput", () => {
+  it("drops what can be rebuilt from other rows and keeps the rest", () => {
+    const input = {
+      tipo: "notifica",
+      formato: "sentenza",
+      tono: "secco",
+      record: { proteine_massime: true, kcal_massime: false, serie_piu_lunga: false },
+      ultimi_messaggi: ["2026-12-05 21:00: Complimenti."],
+      ultimi_14_giorni: [{ giorno: "2026-12-05", kcal: 2100, proteine_g: 140 }],
+    } as unknown as Parameters<typeof storedCoachInput>[0];
+    expect(storedCoachInput(input)).toEqual({
+      tipo: "notifica",
+      formato: "sentenza",
+      tono: "secco",
+      record: { proteine_massime: true, kcal_massime: false, serie_piu_lunga: false },
+    });
   });
 });
