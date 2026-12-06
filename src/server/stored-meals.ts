@@ -13,6 +13,7 @@ import {
   sortStoredMeals,
   storageLocations,
 } from "@/lib/nutrition/stored-meals";
+import { scheduleMealCoach } from "./coach";
 import { entryItemSchema, resolveEntryValues } from "./diary-entries";
 
 export type StoredMealItemView = {
@@ -263,7 +264,7 @@ export async function logStoredMealPortion(
   source: EntrySource = "app",
 ) {
   const { storedMealId, day, meal } = logPortionSchema.parse(input);
-  return database.transaction(async (transaction) => {
+  const logged = await database.transaction(async (transaction) => {
     const [updated] = await transaction
       .update(storedMeal)
       .set({ portions: sql`${storedMeal.portions} - 1`, updatedAt: new Date() })
@@ -301,6 +302,8 @@ export async function logStoredMealPortion(
       .returning();
     return { name: updated.name, remainingPortions: updated.portions, entries };
   });
+  scheduleMealCoach(userId, day, meal);
+  return logged;
 }
 
 const undoPortionSchema = z.object({

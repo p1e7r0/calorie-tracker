@@ -1,6 +1,6 @@
 import type { CoachMessageKind } from "./input";
 
-export const notificationMaximumLength = 140;
+export const notificationMaximumLength = 400;
 
 export type CoachText = { status: "skip" } | { status: "too-long"; text: string } | { status: "ok"; text: string };
 

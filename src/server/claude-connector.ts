@@ -22,7 +22,7 @@ import {
 } from "@/lib/claude-connector";
 import { bodyMetrics } from "@/lib/nutrition/body-metrics";
 import { isCopyOntoItself } from "@/lib/nutrition/copy-meal";
-import { addDays, currentHour, daysBetween, isIsoDate, todayIsoDate } from "@/lib/nutrition/days";
+import { addDays, currentHour, currentTime, daysBetween, isIsoDate, todayIsoDate } from "@/lib/nutrition/days";
 import { kcalMismatch } from "@/lib/nutrition/food-checks";
 import { type MealType, mealTypes, suggestMeal } from "@/lib/nutrition/meals";
 import { weekStart } from "@/lib/nutrition/weeks";
@@ -30,6 +30,7 @@ import { maximumStoredPortions, storageLocations } from "@/lib/nutrition/stored-
 import { normalizeBarcode } from "@/lib/open-food-facts";
 import { nameMatchesQuery } from "@/lib/search";
 import { getAdaptiveGoal } from "./adaptive-goal";
+import { listCoachMessages, setCoachMessageRejected } from "./coach-history";
 import { editCookware, getCookware, insertCookware, listCookware, maximumCookwareCount, removeCookware } from "./cookware";
 import { getDailyTargets, getDiaryDay } from "./diary";
 import {
@@ -732,6 +733,60 @@ export function createClaudeConnectorServer(userId: string) {
           weightKg: result.weightKg,
           trend: result.trend,
         });
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_coach_messages",
+    {
+      title: "Leggi i messaggi del coach",
+      description:
+        "Read the last messages the sarcastic coach sent to the user as push notifications (meal and evening jabs, weigh-in comments, Sunday reports), newest first, with day, time and level.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(100).optional().describe("Number of messages to read. Defaults to 20."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ limit }) => {
+      try {
+        const messages = await listCoachMessages(userId, limit ?? 20);
+        return textResult({
+          messages: messages.map((message) => ({
+            id: message.id,
+            day: message.day,
+            time: currentTime(message.createdAt),
+            kind: message.kind,
+            slot: message.slot,
+            level: message.level,
+            text: message.text,
+            boring: message.rejectedAt !== null,
+          })),
+        });
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "mark_coach_message_boring",
+    {
+      title: "Segna un messaggio del coach come noioso",
+      description:
+        "Mark a coach message as boring, or clear the mark. The coach avoids the joke mechanics of the last messages marked as boring. Take the id from list_coach_messages.",
+      inputSchema: z.object({
+        id: z.uuid().describe("Id of the coach message."),
+        boring: z.boolean().optional().describe("false clears the mark. Defaults to true."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id, boring }) => {
+      try {
+        await setCoachMessageRejected(userId, id, boring ?? true);
+        return textResult({ id, boring: boring ?? true });
       } catch (error) {
         return errorResult(error);
       }

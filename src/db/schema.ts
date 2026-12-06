@@ -411,9 +411,15 @@ export const coachMessage = pgTable(
     sent: boolean().notNull().default(false),
     arrivalDay: date({ mode: "string" }),
     input: jsonb(),
+    rejectedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("coach_message_user_day_index").on(table.userId, table.day)],
+  (table) => [
+    index("coach_message_user_day_index").on(table.userId, table.day),
+    uniqueIndex("coach_message_user_day_slot_unique")
+      .on(table.userId, table.day, table.slot)
+      .where(sql`${table.slot} is not null`),
+  ],
 );
 
 export const aiRequest = pgTable(
