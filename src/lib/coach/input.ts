@@ -300,3 +300,9 @@ export function buildCoachInput(snapshot: CoachSnapshot) {
 }
 
 export type CoachInput = ReturnType<typeof buildCoachInput>;
+
+const rebuildableInputFields: ReadonlySet<string> = new Set(["ultimi_messaggi", "ultimi_14_giorni"]);
+
+export function storedCoachInput(input: CoachInput) {
+  return Object.fromEntries(Object.entries(input).filter(([field]) => !rebuildableInputFields.has(field)));
+}
