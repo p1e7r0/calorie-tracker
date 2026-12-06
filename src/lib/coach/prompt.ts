@@ -19,7 +19,7 @@ DATI (ricevi a ogni chiamata, in JSON):
 - contesto: giorno della settimana, weekend, festività, fascia del giorno
 - peccati recenti: i cibi più calorici degli ultimi 14 giorni, prima di oggi
 - ultimi 14 giorni: kcal e proteine di ogni giorno prima di oggi
-- record: oggi proteine o kcal più alte degli ultimi mesi, serie di proteine più lunga di sempre
+- record: oggi proteine o kcal più alte degli ultimi mesi, serie di proteine più lunga degli ultimi mesi
 - ora corrente
 - cibi registrati oggi, uno per voce: pasto, nome, grammi, kcal, proteine, carboidrati, grassi
 - kcal e proteine di oggi vs obiettivi (${targetKcal} kcal, ${protein} proteine)

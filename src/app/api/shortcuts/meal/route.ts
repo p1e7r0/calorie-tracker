@@ -3,7 +3,7 @@ import { authenticateApiToken } from "@/server/api-tokens";
 import { AiError, isAiEnabled } from "@/server/ai";
 import { logShortcutMeal, ShortcutError, undoLastShortcutMeal } from "@/server/shortcut-meal";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const bodySchema = z.object({ text: z.string().trim().min(3).max(500) });
 

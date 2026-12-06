@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { database } from "@/db";
 import { coachMessage, diaryEntry, profile, pushSubscription, user } from "@/db/schema";
@@ -10,6 +10,13 @@ import {
   coachFormats,
   weeklyReportStats,
 } from "@/lib/coach/input";
+import {
+  followsAnotherMealNotification,
+  isStaleClaim,
+  mealIsSettled,
+  mealSlot,
+  staleClaimMilliseconds,
+} from "@/lib/coach/meal-trigger";
 import { drawLevel, levelProbabilitiesFromEnvironment, resolveLevel } from "@/lib/coach/level";
 import { coachSystemPrompt } from "@/lib/coach/prompt";
 import { proteinStreak } from "@/lib/coach/streak";
@@ -53,7 +60,7 @@ const mealSkipProbability = 0.3;
 const mealDelayMilliseconds = { minimum: 30_000, maximum: 150_000 };
 const levelProbabilities = levelProbabilitiesFromEnvironment(process.env);
 
-const urls: Record<CoachMessageKind, string> = { notification: "/coach", weigh_in: "/coach", weekly_report: "/coach" };
+const coachUrl = "/coach";
 
 export type CoachOutcome =
   | "sent"
@@ -169,8 +176,19 @@ export async function runCoach(
   if (!settings?.coachEnabled) return "disabled";
   if (!settings.targetKcal || !settings.targetProteinG) return "no-targets";
 
-  const todaysMessages = messages.filter((message) => message.day === today);
+  const todaysMessages = messages.filter((message) => message.day === today && !isStaleClaim(message, now));
   if (slot && todaysMessages.some((message) => message.slot === slot)) return "duplicate";
+  if (
+    justLoggedMeal &&
+    slot &&
+    followsAnotherMealNotification(
+      slot,
+      todaysMessages.filter((message) => message.level !== "silence"),
+      now,
+    )
+  ) {
+    return "limit";
+  }
   if (kind === "weigh_in" && todaysMessages.some((message) => message.kind === "weigh_in")) {
     return "duplicate";
   }
@@ -279,19 +297,30 @@ export async function runCoach(
           })
         : null,
   });
+  const claimSlot = slot ?? (kind === "weigh_in" ? "weigh-in" : null);
+  if (claimSlot && messages.some((message) => message.day === today && message.slot === claimSlot)) {
+    await database
+      .delete(coachMessage)
+      .where(
+        and(
+          eq(coachMessage.userId, userId),
+          eq(coachMessage.day, today),
+          eq(coachMessage.slot, claimSlot),
+          isNull(coachMessage.text),
+          eq(coachMessage.sent, false),
+          ne(coachMessage.level, "silence"),
+          lt(coachMessage.createdAt, new Date(now.getTime() - staleClaimMilliseconds)),
+        ),
+      );
+  }
   const [claimed] = await database
     .insert(coachMessage)
-    .values({ userId, kind, day: today, slot: slot ?? (kind === "weigh_in" ? "weigh-in" : null), level, input })
+    .values({ userId, kind, day: today, slot: claimSlot, level, input })
     .onConflictDoNothing()
     .returning({ id: coachMessage.id });
   if (!claimed) return "duplicate";
   if (level === "silence") return "silence";
-  try {
-    return await deliverCoachMessage({ userId, claimedId: claimed.id, context, targets, settings, input, kind, events, weight });
-  } catch (error) {
-    await database.delete(coachMessage).where(eq(coachMessage.id, claimed.id));
-    throw error;
-  }
+  return deliverCoachMessage({ userId, claimedId: claimed.id, context, targets, settings, input, kind, events, weight });
 }
 
 async function deliverCoachMessage({
@@ -321,18 +350,22 @@ async function deliverCoachMessage({
     targetProteinG: targets.proteinG,
     targetWeightKg: settings.targetWeightKg,
   });
-  const result = await generateText(system, input, kind);
-  if (result.status === "skip") return "skip";
-  const delivery = await sendPushToUsers([userId], () => ({
-    title: coachTitles[kind],
-    body: result.text,
-    url: urls[kind],
-  }));
-  const sent = delivery.sent > 0;
+  let text: string;
+  let sent: boolean;
+  try {
+    const result = await generateText(system, input, kind);
+    if (result.status === "skip") return "skip";
+    text = result.text;
+    const delivery = await sendPushToUsers([userId], () => ({ title: coachTitles[kind], body: text, url: coachUrl }));
+    sent = delivery.sent > 0;
+  } catch (error) {
+    await database.delete(coachMessage).where(eq(coachMessage.id, claimedId));
+    throw error;
+  }
   await database
     .update(coachMessage)
     .set({
-      text: result.text,
+      text,
       sent,
       eventKeys: sent ? events.map((event) => event.key) : [],
       arrivalDay: weight.target?.arrivalDay ?? null,
@@ -370,16 +403,47 @@ export async function runCoachWeighIn(userId: string, measuredOn: string) {
   }
 }
 
+async function isSlotClaimed(userId: string, day: string, slot: string) {
+  const claims = await database
+    .select({
+      level: coachMessage.level,
+      text: coachMessage.text,
+      sent: coachMessage.sent,
+      createdAt: coachMessage.createdAt,
+    })
+    .from(coachMessage)
+    .where(and(eq(coachMessage.userId, userId), eq(coachMessage.day, day), eq(coachMessage.slot, slot)));
+  const now = new Date();
+  return claims.some((claim) => !isStaleClaim(claim, now));
+}
+
+async function isMealSettled(userId: string, day: string, meal: MealType) {
+  const [row] = await database
+    .select({
+      mealEntryCount: sql<number>`count(*) filter (where ${diaryEntry.meal} = ${meal})`.mapWith(Number),
+      secondsSinceLastEntry: sql<string | null>`extract(epoch from (now() - max(${diaryEntry.createdAt})))`,
+    })
+    .from(diaryEntry)
+    .where(and(eq(diaryEntry.userId, userId), eq(diaryEntry.day, day)));
+  return mealIsSettled({
+    mealEntryCount: row?.mealEntryCount ?? 0,
+    secondsSinceLastEntry: row?.secondsSinceLastEntry == null ? null : Number(row.secondsSinceLastEntry),
+  });
+}
+
 export function scheduleMealCoach(userId: string, day: string, meal: MealType) {
   if (!isCoachAvailable || !coachedMeals.includes(meal) || day !== todayIsoDate()) return;
   if (skipsMeal(userId, day, meal, mealSkipProbability)) return;
+  const slot = mealSlot(meal);
   const delay =
     mealDelayMilliseconds.minimum + Math.random() * (mealDelayMilliseconds.maximum - mealDelayMilliseconds.minimum);
   after(async () => {
-    await new Promise((resolve) => setTimeout(resolve, delay));
     try {
+      if (await isSlotClaimed(userId, day, slot)) return;
+      await new Promise((resolve) => setTimeout(resolve, delay));
       if ((await coachUsers([userId])).length === 0) return;
-      await runCoach(userId, "notification", { slot: `meal-${meal}`, justLoggedMeal: meal });
+      if (!(await isMealSettled(userId, day, meal))) return;
+      await runCoach(userId, "notification", { slot, justLoggedMeal: meal });
     } catch (error) {
       console.error("Coach meal message failed", error instanceof Error ? error.message : error);
     }
