@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayTargetKcal, rechargeAllowanceKcal, rechargeState } from "./recharge";
+import { bankedDayKcal, dayTargetKcal, rechargeAllowanceKcal, rechargeState } from "./recharge";
 
 const targetKcal = 1700;
 
@@ -24,6 +24,7 @@ describe("rechargeState", () => {
       missingKcal: 0,
       bonusKcal: 0,
       dayKcal: 2250,
+      maintenanceKcal: 1700,
     });
   });
 
@@ -44,7 +45,40 @@ describe("rechargeState", () => {
     });
   });
 
-  it("subtracts the days over target", () => {
+  it("subtracts only what exceeds maintenance", () => {
+    const state = rechargeState({
+      day: "2026-11-21",
+      targetKcal,
+      maintenanceKcal: 2200,
+      dailyKcal: [
+        { day: "2026-11-17", kcal: 1300 },
+        { day: "2026-11-18", kcal: 2100 },
+        { day: "2026-11-19", kcal: 3000 },
+        { day: "2026-11-20", kcal: 1500 },
+      ],
+      events: [],
+    });
+    expect(state).toMatchObject({
+      status: "locked",
+      bankedKcal: -200,
+      missingKcal: 500,
+      dayKcal: 1700,
+      maintenanceKcal: 2200,
+    });
+  });
+
+  it("never lets maintenance fall below the target", () => {
+    const state = rechargeState({
+      day: "2026-11-19",
+      targetKcal,
+      maintenanceKcal: 1500,
+      dailyKcal: [{ day: "2026-11-18", kcal: 1800 }],
+      events: [],
+    });
+    expect(state).toMatchObject({ bankedKcal: -100, maintenanceKcal: 1700 });
+  });
+
+  it("subtracts the days over target when maintenance is unknown", () => {
     const state = rechargeState({
       day: "2026-11-20",
       targetKcal,
@@ -126,6 +160,7 @@ describe("rechargeState", () => {
       missingKcal: 0,
       bonusKcal: 450,
       dayKcal: 2150,
+      maintenanceKcal: 1700,
     });
     expect(
       rechargeState({
@@ -157,8 +192,25 @@ describe("rechargeState", () => {
   });
 });
 
+describe("bankedDayKcal", () => {
+  it("saves below the allowance, costs nothing up to maintenance, then only the excess", () => {
+    const day = { allowanceKcal: 1700, maintenanceKcal: 2200 };
+    expect(bankedDayKcal({ ...day, eatenKcal: 1400 })).toBe(300);
+    expect(bankedDayKcal({ ...day, eatenKcal: 1700 })).toBe(0);
+    expect(bankedDayKcal({ ...day, eatenKcal: 2200 })).toBe(0);
+    expect(bankedDayKcal({ ...day, eatenKcal: 3000 })).toBe(-800);
+  });
+
+  it("uses the recharge allowance when it is above maintenance", () => {
+    const day = { allowanceKcal: 2500, maintenanceKcal: 2200 };
+    expect(bankedDayKcal({ ...day, eatenKcal: 2300 })).toBe(200);
+    expect(bankedDayKcal({ ...day, eatenKcal: 2700 })).toBe(-200);
+  });
+});
+
 describe("recharge allowance", () => {
   const base = {
+    maintenanceKcal: 1700,
     sinceDay: "2026-11-16",
     bankedKcal: 400,
     missingKcal: 0,

@@ -65,6 +65,7 @@ export const profile = pgTable("profile", {
   targetCarbsG: integer(),
   targetFatG: integer(),
   targetsCustomized: boolean().notNull().default(false),
+  maintenanceKcal: integer(),
   reminderEvening: boolean().notNull().default(false),
   reminderWeighInWeekday: integer(),
   coachEnabled: boolean().notNull().default(false),

@@ -1,0 +1,1 @@
+ALTER TABLE "profile" ADD COLUMN "maintenance_kcal" integer;

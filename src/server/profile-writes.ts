@@ -7,7 +7,7 @@ import { isIsoDate, todayIsoDate } from "@/lib/nutrition/days";
 import { ageOn, computeDailyTargets } from "@/lib/nutrition/goals";
 import { targetWeightBounds } from "@/lib/nutrition/target-weight";
 import { weekStart } from "@/lib/nutrition/weeks";
-import { getAdaptiveGoal } from "./adaptive-goal";
+import { getAdaptiveGoal, getCurrentMaintenanceKcal } from "./adaptive-goal";
 import { getProfileWithLatestWeight } from "./profile";
 
 export const profileSchema = z.object({
@@ -63,7 +63,9 @@ export async function writeProfile(userId: string, input: ProfileInput) {
     carbsG: computed.carbsG,
     fatG: computed.fatG,
   };
+  const { estimate } = await getAdaptiveGoal(userId, today);
   const values = {
+    maintenanceKcal: estimate.status === "ready" ? estimate.maintenanceKcal : computed.maintenanceKcal,
     sex: parsed.sex,
     birthDate: parsed.birthDate,
     heightCm: parsed.heightCm,
@@ -108,8 +110,22 @@ export async function applyAdaptiveTargets(userId: string) {
       targetCarbsG: suggestion.carbsG,
       targetFatG: suggestion.fatG,
       targetsCustomized: true,
+      maintenanceKcal: suggestion.maintenanceKcal,
       lastCheckInWeek: weekStart(today),
     })
     .where(eq(profile.userId, userId));
   return { applied: suggestion, previous: current };
+}
+
+export async function closeWeeklyCheckIn(userId: string) {
+  const today = todayIsoDate();
+  const lastCheckInWeek = weekStart(today);
+  const maintenanceKcal = await getCurrentMaintenanceKcal(userId, today);
+  await database
+    .insert(profile)
+    .values({ userId, lastCheckInWeek, maintenanceKcal })
+    .onConflictDoUpdate({
+      target: profile.userId,
+      set: maintenanceKcal === null ? { lastCheckInWeek } : { lastCheckInWeek, maintenanceKcal },
+    });
 }

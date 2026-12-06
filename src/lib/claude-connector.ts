@@ -482,6 +482,7 @@ export function describeRecharge(state: RechargeState | null) {
     savingSince: state.sinceDay,
     savedKcal: state.bankedKcal,
     rechargeDayKcal: state.dayKcal,
+    kcalAboveWhichADaySubtracts: state.maintenanceKcal,
     missingKcalToUnlock: state.missingKcal,
   };
 }

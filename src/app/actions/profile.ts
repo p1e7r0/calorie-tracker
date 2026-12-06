@@ -6,9 +6,7 @@ import { z } from "zod";
 import { database } from "@/db";
 import { profile } from "@/db/schema";
 import { requireUserId } from "@/lib/auth/session";
-import { todayIsoDate } from "@/lib/nutrition/days";
-import { weekStart } from "@/lib/nutrition/weeks";
-import { applyAdaptiveTargets, type ProfileInput, writeProfile } from "@/server/profile-writes";
+import { applyAdaptiveTargets, closeWeeklyCheckIn, type ProfileInput, writeProfile } from "@/server/profile-writes";
 import type { ActionResult } from "./diary";
 
 export type { ProfileInput };
@@ -74,11 +72,7 @@ export async function restoreTargets(input: SavedTargets): Promise<ActionResult<
 export async function dismissWeeklyCheckIn(): Promise<ActionResult<null>> {
   try {
     const userId = await requireUserId();
-    const lastCheckInWeek = weekStart(todayIsoDate());
-    await database
-      .insert(profile)
-      .values({ userId, lastCheckInWeek })
-      .onConflictDoUpdate({ target: profile.userId, set: { lastCheckInWeek } });
+    await closeWeeklyCheckIn(userId);
     refresh();
     return { ok: true, data: null };
   } catch {
