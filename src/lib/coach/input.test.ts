@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weeklyBudget } from "../nutrition/weekly-budget";
-import { buildCoachInput, coachEvents, missingMeals, weeklyReportStats } from "./input";
+import { buildCoachInput, coachEvents, coachFormats, pickFormat, topFoodsByKcal, weeklyReportStats } from "./input";
 import { coachSystemPrompt } from "./prompt";
 import type { RechargeState } from "./recharge";
 import type { ProteinStreak } from "./streak";
@@ -16,12 +16,27 @@ const recharge = (status: RechargeState["status"]): RechargeState => ({
 
 const streak: ProteinStreak = { days: 5, startDay: "2026-11-04", todayReached: true, milestone: 5, brokenDays: null };
 
-describe("missingMeals", () => {
-  it("lists the main meals whose time has passed", () => {
-    expect(missingMeals([], 9)).toEqual([]);
-    expect(missingMeals([], 13)).toEqual(["breakfast"]);
-    expect(missingMeals(["breakfast"], 16)).toEqual(["lunch"]);
-    expect(missingMeals(["breakfast", "lunch", "snack"], 21)).toEqual(["dinner"]);
+describe("pickFormat", () => {
+  it("never repeats the previous format", () => {
+    for (const random of [0, 0.3, 0.6, 0.999]) {
+      expect(pickFormat("battuta_secca", random)).not.toBe("battuta_secca");
+    }
+    expect(coachFormats).toContain(pickFormat(null, 0.999));
+  });
+});
+
+describe("topFoodsByKcal", () => {
+  it("sums the entries by name and sorts them by kcal", () => {
+    const entry = { grams: 50, servings: null, protein: 3, carbs: 25, fat: 17 };
+    const top = topFoodsByKcal(
+      [
+        { ...entry, label: "Patatine", kcal: 270 },
+        { ...entry, label: "Mela", kcal: 80 },
+        { ...entry, label: "Patatine", kcal: 270 },
+      ],
+      1,
+    );
+    expect(top).toEqual([{ label: "Patatine", times: 2, kcal: 540, protein: 6, carbs: 50, fat: 34 }]);
   });
 });
 
@@ -106,10 +121,14 @@ describe("buildCoachInput", () => {
       kind: "notification",
       today: "2026-11-08",
       time: "13:05",
-      hour: 13,
       targets: { kcal: 1700, proteinG: 140 },
       todayTotals: { kcal: 950.4, protein: 61.6 },
-      loggedMeals: ["lunch"],
+      foods: [
+        { meal: "lunch", label: "Patatine", grams: 50.4, servings: null, kcal: 270.2, protein: 3.1, carbs: 25, fat: 17.4 },
+      ],
+      moment: "dopo_pasto",
+      justLoggedMeal: "lunch",
+      format: "sentenza",
       weekly: weeklyBudget({ day: "2026-11-08", targetKcal: 1700, dailyKcal: [{ day: "2026-11-08", kcal: 950 }] }),
       recharge: recharge("unlocked"),
       streak,
@@ -125,10 +144,13 @@ describe("buildCoachInput", () => {
       level: "jackpot",
       events: [{ kind: "recharge_unlocked", key: "recharge-unlocked:2026-11-02" }],
       recentMessages: ["Prima battuta."],
+      rejectedMessages: ["Battuta noiosa."],
       report: null,
     });
     expect(input).toMatchObject({
       tipo: "notifica",
+      momento: "dopo_pasto",
+      formato: "sentenza",
       ora: "13:05",
       oggi: { kcal: 950, obiettivo_kcal: 1700, kcal_massime_oggi: 2020, proteine_g: 62, obiettivo_proteine_g: 140 },
       budget_settimanale: { giorni_rimasti: 1 },
@@ -139,7 +161,19 @@ describe("buildCoachInput", () => {
         kcal_mancanti_per_sbloccarla: 0,
       },
       serie: { giorni_sopra_obiettivo_proteine: 5, traguardo: 5 },
-      pasti_non_registrati: ["colazione"],
+      cibi_oggi: [
+        {
+          pasto: "pranzo",
+          nome: "Patatine",
+          grammi: 50,
+          porzioni: null,
+          kcal: 270,
+          proteine_g: 3,
+          carboidrati_g: 25,
+          grassi_g: 17,
+        },
+      ],
+      pasto_appena_registrato: "pranzo",
       peso: {
         ultima_pesata: { kg: 80, giorni_fa: 0 },
         variazione_dalla_pesata_precedente_kg: 0.6,
@@ -156,8 +190,10 @@ describe("buildCoachInput", () => {
       livello: "jackpot",
       eventi: ["ricarica appena sbloccata"],
       ultimi_messaggi: ["Prima battuta."],
+      battute_bocciate: ["Battuta noiosa."],
     });
     expect(input).not.toHaveProperty("settimana");
+    expect(input).not.toHaveProperty("pasti_non_registrati");
   });
 });
 
@@ -167,6 +203,8 @@ describe("coachSystemPrompt", () => {
     expect(prompt).toContain("Sei il coach alimentare di Pietro");
     expect(prompt).toContain("(1700 kcal, 140 g proteine)");
     expect(prompt).toContain("Cita la data prevista di arrivo a 75 kg.");
+    expect(prompt).not.toContain("Skyr");
+    expect(prompt).not.toContain("mai il corpo");
     expect(coachSystemPrompt({ name: "Anna", targetKcal: 1800, targetProteinG: 120, targetWeightKg: null })).toContain(
       "obiettivo: peso obiettivo non impostato",
     );

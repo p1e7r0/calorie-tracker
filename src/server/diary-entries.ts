@@ -14,6 +14,7 @@ import {
 import { type MealType, mealTypes } from "@/lib/nutrition/meals";
 import { multiplyNutrients, type Nutrients, roundNutrients, scaleNutrients } from "@/lib/nutrition/nutrients";
 import { recipePortionNutrients, type RecipeNutrition } from "@/lib/nutrition/recipe";
+import { scheduleMealCoach } from "./coach";
 import { getVisibleFood } from "./foods";
 import { getLoggableRecipe, getRecipeExtras } from "./recipes";
 
@@ -136,7 +137,7 @@ export async function insertDiaryEntries(
 ) {
   const resolved = await Promise.all(items.map((item) => resolveEntryValues(userId, item)));
   if (resolved.length === 0) return [];
-  return database
+  const created = await database
     .insert(diaryEntry)
     .values(
       resolved.map(({ nutrients, extras, ...values }) => ({
@@ -150,6 +151,8 @@ export async function insertDiaryEntries(
       })),
     )
     .returning();
+  scheduleMealCoach(userId, day, meal);
+  return created;
 }
 
 export async function copyMealEntries(
@@ -163,7 +166,7 @@ export async function copyMealEntries(
     .where(and(eq(diaryEntry.userId, userId), eq(diaryEntry.day, fromDay), eq(diaryEntry.meal, fromMeal)))
     .orderBy(asc(diaryEntry.createdAt));
   if (sourceEntries.length === 0) return [];
-  return database
+  const created = await database
     .insert(diaryEntry)
     .values(
       sourceEntries.map((entry) => ({
@@ -186,6 +189,8 @@ export async function copyMealEntries(
       })),
     )
     .returning();
+  scheduleMealCoach(userId, toDay, toMeal);
+  return created;
 }
 
 export const entryUpdateSchema = z.object({

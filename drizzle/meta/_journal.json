@@ -148,6 +148,13 @@
       "when": 1795855345559,
       "tag": "0020_weight_ingest",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796544967521,
+      "tag": "0021_coach_rejected",
+      "breakpoints": true
     }
   ]
 }

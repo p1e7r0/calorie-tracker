@@ -1,0 +1,1 @@
+ALTER TABLE "coach_message" ADD COLUMN "rejected_at" timestamp with time zone;

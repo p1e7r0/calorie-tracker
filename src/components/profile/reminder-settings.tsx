@@ -1,6 +1,7 @@
 "use client";
 
 import { BellIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -9,7 +10,7 @@ import {
   saveReminderSettings,
   sendTestNotification,
 } from "@/app/actions/reminders";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { weekdays } from "@/lib/reminders";
 
@@ -188,7 +189,8 @@ export function ReminderSettings({
           <span>
             <span className="block font-medium">Coach sarcastico</span>
             <span className="block text-muted-foreground">
-              Fino a 4 frecciate al giorno sui tuoi numeri, un commento alla pesata e il resoconto della domenica sera
+              Una frecciata dopo colazione, pranzo e cena, una a fine giornata, un commento alla pesata e il resoconto
+              della domenica sera
             </span>
           </span>
           <Switch
@@ -197,6 +199,11 @@ export function ReminderSettings({
             onCheckedChange={(checked) => save({ evening, weighInWeekday, coach: checked })}
           />
         </label>
+      ) : null}
+      {coachAvailable ? (
+        <Link href="/coach" className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}>
+          Messaggi del coach
+        </Link>
       ) : null}
       <p className="text-sm text-muted-foreground">
         Con almeno un promemoria attivo, il lunedì verso le 8 ricevi anche il riepilogo della settimana.

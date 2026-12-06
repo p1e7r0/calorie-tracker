@@ -411,6 +411,7 @@ export const coachMessage = pgTable(
     sent: boolean().notNull().default(false),
     arrivalDay: date({ mode: "string" }),
     input: jsonb(),
+    rejectedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("coach_message_user_day_index").on(table.userId, table.day)],

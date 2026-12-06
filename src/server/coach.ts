@@ -1,18 +1,27 @@
 import "server-only";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { after } from "next/server";
 import { database } from "@/db";
 import { coachMessage, diaryEntry, profile, pushSubscription, user } from "@/db/schema";
-import { type CoachMessageKind, buildCoachInput, coachEvents, weeklyReportStats } from "@/lib/coach/input";
+import {
+  type CoachMessageKind,
+  buildCoachInput,
+  coachEvents,
+  pickFormat,
+  weeklyReportStats,
+} from "@/lib/coach/input";
 import { drawLevel, levelProbabilitiesFromEnvironment, resolveLevel } from "@/lib/coach/level";
 import { coachSystemPrompt } from "@/lib/coach/prompt";
 import { proteinStreak } from "@/lib/coach/streak";
 import { cleanCoachText, coachTitles, notificationMaximumLength, shortenToLength } from "@/lib/coach/text";
 import { coachWeight } from "@/lib/coach/weight";
-import { addDays, currentHour, currentTime, todayIsoDate } from "@/lib/nutrition/days";
+import { addDays, currentTime, todayIsoDate } from "@/lib/nutrition/days";
+import type { MealType } from "@/lib/nutrition/meals";
 import { weeklyBudget } from "@/lib/nutrition/weekly-budget";
 import { weekStart } from "@/lib/nutrition/weeks";
 import { isoWeekday } from "@/lib/reminders";
 import { isAiEnabled, writeCoachText } from "./ai";
+import { listRejectedCoachTexts } from "./coach-history";
 import { listIncompleteDays } from "./incomplete-days";
 import { listMeasurements } from "./measurements";
 import { isPushEnabled, sendPushToUsers } from "./push";
@@ -21,15 +30,17 @@ import { getDailyTotals } from "./statistics";
 
 export const isCoachAvailable = isAiEnabled && isPushEnabled;
 
-export const coachSlots = ["morning", "lunch", "afternoon", "evening", "weekly"] as const;
+export const coachSlots = ["evening", "weekly"] as const;
 export type CoachSlot = (typeof coachSlots)[number];
 
 export const dailyNotificationLimit = 4;
 const historyDays = 120;
-const recentMessageCount = 3;
+const recentMessageCount = 10;
+const coachedMeals: readonly MealType[] = ["breakfast", "lunch", "dinner"];
+const mealCoachDelayMilliseconds = 60_000;
 const levelProbabilities = levelProbabilitiesFromEnvironment(process.env);
 
-const urls: Record<CoachMessageKind, string> = { notification: "/", weigh_in: "/progress", weekly_report: "/progress" };
+const urls: Record<CoachMessageKind, string> = { notification: "/coach", weigh_in: "/coach", weekly_report: "/coach" };
 
 export type CoachOutcome =
   | "sent"
@@ -65,8 +76,9 @@ async function loadContext(userId: string, today: string) {
     rechargeEvents,
     recharge,
     measurements,
-    loggedMeals,
+    weekEntries,
     messages,
+    rejectedTexts,
   ] = await Promise.all([
       database.select({ name: user.name }).from(user).where(eq(user.id, userId)),
       database.select().from(profile).where(eq(profile.userId, userId)),
@@ -76,14 +88,26 @@ async function loadContext(userId: string, today: string) {
       getRechargeState(userId, today),
       listMeasurements(userId),
       database
-        .selectDistinct({ meal: diaryEntry.meal })
+        .select({
+          day: diaryEntry.day,
+          meal: diaryEntry.meal,
+          label: diaryEntry.label,
+          grams: diaryEntry.grams,
+          servings: diaryEntry.servings,
+          kcal: diaryEntry.kcal,
+          protein: diaryEntry.protein,
+          carbs: diaryEntry.carbs,
+          fat: diaryEntry.fat,
+        })
         .from(diaryEntry)
-        .where(and(eq(diaryEntry.userId, userId), eq(diaryEntry.day, today))),
+        .where(and(eq(diaryEntry.userId, userId), gte(diaryEntry.day, start), lte(diaryEntry.day, today)))
+        .orderBy(asc(diaryEntry.createdAt)),
       database
         .select()
         .from(coachMessage)
         .where(and(eq(coachMessage.userId, userId), gte(coachMessage.day, addDays(today, -14))))
         .orderBy(desc(coachMessage.createdAt)),
+      listRejectedCoachTexts(userId),
     ]);
   return {
     name: account?.name.trim().split(/\s+/)[0] || "atleta",
@@ -93,8 +117,10 @@ async function loadContext(userId: string, today: string) {
     rechargeEvents,
     recharge,
     measurements,
-    loggedMeals: loggedMeals.map((row) => row.meal),
+    weekEntries,
+    todayEntries: weekEntries.filter((entry) => entry.day === today),
     messages,
+    rejectedTexts,
   };
 }
 
@@ -116,7 +142,11 @@ async function generateText(system: string, input: object, kind: CoachMessageKin
 export async function runCoach(
   userId: string,
   kind: CoachMessageKind,
-  { slot = null, now = new Date() }: { slot?: CoachSlot | null; now?: Date } = {},
+  {
+    slot = null,
+    now = new Date(),
+    justLoggedMeal = null,
+  }: { slot?: string | null; now?: Date; justLoggedMeal?: MealType | null } = {},
 ): Promise<CoachOutcome> {
   if (!isCoachAvailable) return "disabled";
   const today = todayIsoDate(now);
@@ -169,14 +199,19 @@ export async function runCoach(
           events,
           allowSilence: kind === "notification",
         });
+  const previousFormat = messages
+    .map((message) => (message.input as { formato?: unknown } | null)?.formato)
+    .find((format): format is string => typeof format === "string");
   const input = buildCoachInput({
     kind,
     today,
     time: currentTime(now),
-    hour: currentHour(now),
     targets,
     todayTotals,
-    loggedMeals: context.loggedMeals,
+    foods: context.todayEntries,
+    moment: kind === "notification" ? (justLoggedMeal ? "dopo_pasto" : "sera") : null,
+    justLoggedMeal,
+    format: kind === "notification" ? pickFormat(previousFormat ?? null, Math.random()) : null,
     weekly: weeklyBudget({
       day: today,
       targetKcal: targets.kcal,
@@ -192,6 +227,7 @@ export async function runCoach(
       .slice(0, recentMessageCount)
       .reverse()
       .map((message) => message.text ?? ""),
+    rejectedMessages: context.rejectedTexts,
     report:
       kind === "weekly_report"
         ? weeklyReportStats({
@@ -201,15 +237,15 @@ export async function runCoach(
             dailyTotals: context.dailyTotals,
             incompleteDays: context.incompleteDays,
             rechargeEvents: context.rechargeEvents,
+            weekEntries: context.weekEntries,
           })
         : null,
   });
-  const record = { userId, kind, day: today, slot, level, input };
-
-  if (level === "silence") {
-    await database.insert(coachMessage).values(record);
-    return "silence";
-  }
+  const [claimed] = await database
+    .insert(coachMessage)
+    .values({ userId, kind, day: today, slot, level, input })
+    .returning({ id: coachMessage.id });
+  if (level === "silence") return "silence";
   const system = coachSystemPrompt({
     name: context.name,
     targetKcal: targets.kcal,
@@ -217,23 +253,22 @@ export async function runCoach(
     targetWeightKg: settings.targetWeightKg,
   });
   const result = await generateText(system, input, kind);
-  if (result.status === "skip") {
-    await database.insert(coachMessage).values(record);
-    return "skip";
-  }
+  if (result.status === "skip") return "skip";
   const delivery = await sendPushToUsers([userId], () => ({
     title: coachTitles[kind],
     body: result.text,
     url: urls[kind],
   }));
   const sent = delivery.sent > 0;
-  await database.insert(coachMessage).values({
-    ...record,
-    text: result.text,
-    sent,
-    eventKeys: sent ? events.map((event) => event.key) : [],
-    arrivalDay: weight.target?.arrivalDay ?? null,
-  });
+  await database
+    .update(coachMessage)
+    .set({
+      text: result.text,
+      sent,
+      eventKeys: sent ? events.map((event) => event.key) : [],
+      arrivalDay: weight.target?.arrivalDay ?? null,
+    })
+    .where(eq(coachMessage.id, claimed.id));
   return sent ? "sent" : "not-delivered";
 }
 
@@ -264,4 +299,17 @@ export async function runCoachWeighIn(userId: string, measuredOn: string) {
   } catch (error) {
     console.error("Coach weigh-in message failed", error instanceof Error ? error.message : error);
   }
+}
+
+export function scheduleMealCoach(userId: string, day: string, meal: MealType) {
+  if (!isCoachAvailable || !coachedMeals.includes(meal) || day !== todayIsoDate()) return;
+  after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, mealCoachDelayMilliseconds));
+    try {
+      if ((await coachUsers([userId])).length === 0) return;
+      await runCoach(userId, "notification", { slot: `meal-${meal}`, justLoggedMeal: meal });
+    } catch (error) {
+      console.error("Coach meal message failed", error instanceof Error ? error.message : error);
+    }
+  });
 }

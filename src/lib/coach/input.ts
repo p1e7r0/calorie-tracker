@@ -48,12 +48,46 @@ const eventLabels: Record<CoachEvent["kind"], string> = {
   recharge_unlocked: "ricarica appena sbloccata",
 };
 
-const missingMealHours: Partial<Record<MealType, number>> = { breakfast: 10, lunch: 15, dinner: 21 };
+export const coachFormats = [
+  "battuta_secca",
+  "domanda_retorica",
+  "rapporto_militare",
+  "confronto_assurdo",
+  "finta_ammirazione",
+  "sentenza",
+] as const;
+export type CoachFormat = (typeof coachFormats)[number];
 
-export function missingMeals(loggedMeals: readonly MealType[], hour: number): MealType[] {
-  return (Object.entries(missingMealHours) as [MealType, number][])
-    .filter(([meal, fromHour]) => hour >= fromHour && !loggedMeals.includes(meal))
-    .map(([meal]) => meal);
+export function pickFormat(previous: string | null, random: number): CoachFormat {
+  const choices = coachFormats.filter((format) => format !== previous);
+  return choices[Math.min(choices.length - 1, Math.floor(random * choices.length))];
+}
+
+export type CoachFoodEntry = {
+  meal: MealType;
+  label: string;
+  grams: number | null;
+  servings: number | null;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+export type CoachFoodTotal = { label: string; times: number; kcal: number; protein: number; carbs: number; fat: number };
+
+export function topFoodsByKcal(entries: readonly Omit<CoachFoodEntry, "meal">[], limit = 5): CoachFoodTotal[] {
+  const totals = new Map<string, CoachFoodTotal>();
+  for (const entry of entries) {
+    const total = totals.get(entry.label) ?? { label: entry.label, times: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    total.times += 1;
+    total.kcal += entry.kcal;
+    total.protein += entry.protein;
+    total.carbs += entry.carbs;
+    total.fat += entry.fat;
+    totals.set(entry.label, total);
+  }
+  return [...totals.values()].sort((first, second) => second.kcal - first.kcal).slice(0, limit);
 }
 
 export function coachEvents({
@@ -95,6 +129,7 @@ export type WeeklyReportStats = {
   rechargeDays: string[];
   rechargeBonusKcal: number;
   budget: WeeklyBudget;
+  topFoods: CoachFoodTotal[];
 };
 
 export function weeklyReportStats({
@@ -104,6 +139,7 @@ export function weeklyReportStats({
   dailyTotals,
   incompleteDays,
   rechargeEvents,
+  weekEntries = [],
 }: {
   today: string;
   targetKcal: number;
@@ -111,6 +147,7 @@ export function weeklyReportStats({
   dailyTotals: readonly { day: string; kcal: number; protein: number }[];
   incompleteDays: readonly string[];
   rechargeEvents: readonly RechargeEvent[];
+  weekEntries?: readonly Omit<CoachFoodEntry, "meal">[];
 }): WeeklyReportStats {
   const start = weekStart(today);
   const excluded = new Set(incompleteDays);
@@ -129,6 +166,7 @@ export function weeklyReportStats({
     rechargeDays: recharges.map((event) => event.day),
     rechargeBonusKcal: recharges.reduce((sum, event) => sum + event.bonusKcal, 0),
     budget,
+    topFoods: topFoodsByKcal(weekEntries),
   };
 }
 
@@ -136,10 +174,12 @@ export type CoachSnapshot = {
   kind: CoachMessageKind;
   today: string;
   time: string;
-  hour: number;
   targets: { kcal: number; proteinG: number };
   todayTotals: { kcal: number; protein: number };
-  loggedMeals: readonly MealType[];
+  foods: readonly CoachFoodEntry[];
+  moment: "dopo_pasto" | "sera" | null;
+  justLoggedMeal: MealType | null;
+  format: CoachFormat | null;
   weekly: WeeklyBudget;
   recharge: RechargeState;
   streak: ProteinStreak;
@@ -147,12 +187,26 @@ export type CoachSnapshot = {
   level: CoachLevel;
   events: readonly CoachEvent[];
   recentMessages: readonly string[];
+  rejectedMessages: readonly string[];
   report: WeeklyReportStats | null;
 };
 
 const roundKcal = (value: number) => Math.round(value);
 const roundGrams = (value: number) => Math.round(value);
 const roundKg = (value: number) => Math.round(value * 10) / 10;
+
+function foodInput(entry: CoachFoodEntry) {
+  return {
+    pasto: mealLabels[entry.meal].toLowerCase(),
+    nome: entry.label,
+    grammi: entry.grams === null ? null : roundGrams(entry.grams),
+    porzioni: entry.servings,
+    kcal: roundKcal(entry.kcal),
+    proteine_g: roundGrams(entry.protein),
+    carboidrati_g: roundGrams(entry.carbs),
+    grassi_g: roundGrams(entry.fat),
+  };
+}
 
 function weightInput(weight: CoachWeight, today: string) {
   const target = weight.target;
@@ -187,6 +241,8 @@ export function buildCoachInput(snapshot: CoachSnapshot) {
   const { targets, todayTotals, weekly, recharge, streak, report } = snapshot;
   return {
     tipo: kindLabels[snapshot.kind],
+    ...(snapshot.moment ? { momento: snapshot.moment } : {}),
+    ...(snapshot.format ? { formato: snapshot.format } : {}),
     ora: snapshot.time,
     oggi: {
       kcal: roundKcal(todayTotals.kcal),
@@ -212,13 +268,13 @@ export function buildCoachInput(snapshot: CoachSnapshot) {
       traguardo: streak.milestone,
       serie_interrotta_ieri_giorni: streak.brokenDays,
     },
-    pasti_non_registrati: missingMeals(snapshot.loggedMeals, snapshot.hour).map((meal) =>
-      mealLabels[meal].toLowerCase(),
-    ),
+    cibi_oggi: snapshot.foods.map(foodInput),
+    pasto_appena_registrato: snapshot.justLoggedMeal ? mealLabels[snapshot.justLoggedMeal].toLowerCase() : null,
     ...weightInput(snapshot.weight, snapshot.today),
     livello: coachLevelLabels[snapshot.level],
     eventi: snapshot.events.map((event) => eventLabels[event.kind]),
     ultimi_messaggi: snapshot.recentMessages,
+    battute_bocciate: snapshot.rejectedMessages,
     ...(report
       ? {
           settimana: {
@@ -231,6 +287,14 @@ export function buildCoachInput(snapshot: CoachSnapshot) {
             budget_kcal: report.budget.budgetKcal,
             kcal_mangiate: roundKcal(report.budget.eatenKcal),
             kcal_residue_a_fine_settimana: roundKcal(report.budget.remainingKcal),
+            cibi_piu_calorici: report.topFoods.map((food) => ({
+              nome: food.label,
+              volte: food.times,
+              kcal: roundKcal(food.kcal),
+              proteine_g: roundGrams(food.protein),
+              carboidrati_g: roundGrams(food.carbs),
+              grassi_g: roundGrams(food.fat),
+            })),
           },
         }
       : {}),
