@@ -23,6 +23,7 @@ import {
   timeContext,
   weeklyFormats,
 } from "@/lib/coach/variety";
+import { coachRecords, lastTwoWeeks } from "@/lib/coach/records";
 import { coachWeight } from "@/lib/coach/weight";
 import { addDays, currentHour, currentTime, todayIsoDate } from "@/lib/nutrition/days";
 import type { MealType } from "@/lib/nutrition/meals";
@@ -44,9 +45,10 @@ export type CoachSlot = (typeof coachSlots)[number];
 
 export const dailyNotificationLimit = 4;
 const historyDays = 120;
-const recentMessageCount = 10;
+const recentMessageCount = 40;
 const coachedMeals: readonly MealType[] = ["breakfast", "lunch", "dinner"];
-const mealCoachDelayMilliseconds = 60_000;
+const mealSkipProbability = 0.3;
+const mealDelayMilliseconds = { minimum: 30_000, maximum: 150_000 };
 const levelProbabilities = levelProbabilitiesFromEnvironment(process.env);
 
 const urls: Record<CoachMessageKind, string> = { notification: "/coach", weigh_in: "/coach", weekly_report: "/coach" };
@@ -223,18 +225,23 @@ export async function runCoach(
     justLoggedMeal,
     format: isNotification ? pickFormat(previousFormat, Math.random()) : null,
     variety: {
+      ...(kind !== "weekly_report" ? { tono: pickDifferent(coachTones, previousValue("tono"), Math.random()) } : {}),
       ...(isNotification
-        ? {
-            tono: pickDifferent(coachTones, previousValue("tono"), Math.random()),
-            lunghezza: pickLength(Math.random()),
-            richiamo_tormentone: Math.random() < callbackProbability,
-          }
+        ? { lunghezza: pickLength(Math.random()), richiamo_tormentone: Math.random() < callbackProbability }
         : {}),
       ...(kind === "weekly_report"
         ? { formato_resoconto: pickDifferent(weeklyFormats, previousValue("formato_resoconto"), Math.random()) }
         : {}),
       contesto: timeContext(today, currentHour(now)),
       peccati_recenti: pastSins(context.recentEntries, today),
+      ultimi_14_giorni: lastTwoWeeks(today, context.dailyTotals, context.incompleteDays),
+      record: coachRecords({
+        today,
+        dailyTotals: context.dailyTotals,
+        targetProteinG: targets.proteinG,
+        currentStreakDays: streak.days,
+        incompleteDays: context.incompleteDays,
+      }),
     },
     weekly: weeklyBudget({
       day: today,
@@ -250,7 +257,7 @@ export async function runCoach(
     recentMessages: sentMessages
       .slice(0, recentMessageCount)
       .reverse()
-      .map((message) => message.text ?? ""),
+      .map((message) => `${message.day} ${currentTime(message.createdAt)}: ${message.text ?? ""}`),
     rejectedMessages: context.rejectedTexts,
     report:
       kind === "weekly_report"
@@ -327,8 +334,11 @@ export async function runCoachWeighIn(userId: string, measuredOn: string) {
 
 export function scheduleMealCoach(userId: string, day: string, meal: MealType) {
   if (!isCoachAvailable || !coachedMeals.includes(meal) || day !== todayIsoDate()) return;
+  if (Math.random() < mealSkipProbability) return;
+  const delay =
+    mealDelayMilliseconds.minimum + Math.random() * (mealDelayMilliseconds.maximum - mealDelayMilliseconds.minimum);
   after(async () => {
-    await new Promise((resolve) => setTimeout(resolve, mealCoachDelayMilliseconds));
+    await new Promise((resolve) => setTimeout(resolve, delay));
     try {
       if ((await coachUsers([userId])).length === 0) return;
       await runCoach(userId, "notification", { slot: `meal-${meal}`, justLoggedMeal: meal });

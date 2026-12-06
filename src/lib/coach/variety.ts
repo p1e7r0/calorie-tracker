@@ -119,4 +119,6 @@ export type CoachVariety = {
   richiamo_tormentone?: boolean;
   contesto: ReturnType<typeof timeContext>;
   peccati_recenti: ReturnType<typeof pastSins>;
+  ultimi_14_giorni?: { giorno: string; kcal: number | null; proteine_g: number | null }[];
+  record?: { proteine_massime: boolean; kcal_massime: boolean; serie_piu_lunga: boolean };
 };
