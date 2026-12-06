@@ -12,6 +12,7 @@ const recharge = (status: RechargeState["status"]): RechargeState => ({
   missingKcal: status === "locked" ? 100 : 0,
   bonusKcal: 0,
   dayKcal: status === "locked" ? 1900 : 2020,
+  maintenanceKcal: 1700,
 });
 
 const streak: ProteinStreak = { days: 5, startDay: "2026-11-04", todayReached: true, milestone: 5, brokenDays: null };

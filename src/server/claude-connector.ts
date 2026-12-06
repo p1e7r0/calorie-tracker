@@ -549,7 +549,7 @@ export function createClaudeConnectorServer(userId: string) {
     {
       title: "Segna la ricarica",
       description:
-        "Use, decline or clear today's recharge. The user saves kcal on every logged day below the target (days above it subtract, unlogged, incomplete or partial days do not count), with no weekly reset; at 300 kcal or more the recharge unlocks. action \"use\" raises today's kcal target by all the saved kcal (protein target unchanged) and starts saving again; \"decline\" throws the saved kcal away and starts again from zero; \"clear\" undoes today's choice. get_progress returns its status. Returns the new status.",
+        "Use, decline or clear today's recharge. The user saves kcal on every logged day below the target (days above the target but within the maintenance kcal saved in the profile cost nothing, days above maintenance subtract only the excess over it, unlogged, incomplete or partial days do not count), with no weekly reset; at 300 kcal or more the recharge unlocks. action \"use\" raises today's kcal target by all the saved kcal (protein target unchanged) and starts saving again; \"decline\" throws the saved kcal away and starts again from zero; \"clear\" undoes today's choice. get_progress returns its status. Returns the new status.",
       inputSchema: z.object({ action: z.enum(["use", "decline", "clear"]) }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },

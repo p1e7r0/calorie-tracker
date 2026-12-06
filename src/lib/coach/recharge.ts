@@ -18,11 +18,26 @@ export type RechargeState = {
   missingKcal: number;
   bonusKcal: number;
   dayKcal: number;
+  maintenanceKcal: number;
 };
+
+export function bankedDayKcal({
+  allowanceKcal,
+  maintenanceKcal,
+  eatenKcal,
+}: {
+  allowanceKcal: number;
+  maintenanceKcal: number;
+  eatenKcal: number;
+}) {
+  if (eatenKcal <= allowanceKcal) return allowanceKcal - eatenKcal;
+  return Math.min(0, Math.max(allowanceKcal, maintenanceKcal) - eatenKcal);
+}
 
 export function rechargeState({
   day,
   targetKcal,
+  maintenanceKcal: estimatedMaintenanceKcal,
   dailyKcal,
   incompleteDays = [],
   events,
@@ -30,11 +45,13 @@ export function rechargeState({
 }: {
   day: string;
   targetKcal: number;
+  maintenanceKcal?: number | null;
   dailyKcal: readonly { day: string; kcal: number }[];
   incompleteDays?: readonly string[];
   events: readonly RechargeEvent[];
   postponedOn?: string | null;
 }): RechargeState {
+  const maintenanceKcal = Math.max(targetKcal, Math.round(estimatedMaintenanceKcal ?? targetKcal));
   const todayEvent = events.find((event) => event.day === day) ?? null;
   if (todayEvent) {
     const bonusKcal = todayEvent.outcome === "used" ? todayEvent.bonusKcal : 0;
@@ -45,6 +62,7 @@ export function rechargeState({
       missingKcal: 0,
       bonusKcal,
       dayKcal: targetKcal + bonusKcal,
+      maintenanceKcal,
     };
   }
   const lastEvent = events
@@ -58,7 +76,7 @@ export function rechargeState({
     const eaten = kcalByDay.get(current);
     if (eaten === undefined || eaten < partialDayKcal || markedIncomplete.has(current)) continue;
     const bonus = lastEvent && current === lastEvent.day && lastEvent.outcome === "used" ? lastEvent.bonusKcal : 0;
-    bankedKcal += targetKcal + bonus - eaten;
+    bankedKcal += bankedDayKcal({ allowanceKcal: targetKcal + bonus, maintenanceKcal, eatenKcal: eaten });
   }
   bankedKcal = Math.round(bankedKcal);
   const missingKcal = Math.max(0, rechargeMinimumKcal - bankedKcal);
@@ -70,6 +88,7 @@ export function rechargeState({
     missingKcal,
     bonusKcal: 0,
     dayKcal: targetKcal + Math.max(0, bankedKcal),
+    maintenanceKcal,
   };
 }
 

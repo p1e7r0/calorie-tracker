@@ -4,6 +4,7 @@ import { database } from "@/db";
 import { profile, rechargeDay } from "@/db/schema";
 import { isRechargeAvailable, rechargeBankStartDay, type RechargeEvent, rechargeState } from "@/lib/coach/recharge";
 import { addDays, daysBetween, todayIsoDate } from "@/lib/nutrition/days";
+import { getCurrentMaintenanceKcal } from "./adaptive-goal";
 import { getDailyTargets } from "./diary";
 import { listIncompleteDays } from "./incomplete-days";
 import { getDailyTotals } from "./statistics";
@@ -32,7 +33,10 @@ export async function getRechargeState(userId: string, day: string) {
   const [targets, lastEvent, [settings]] = await Promise.all([
     getDailyTargets(userId),
     latestRechargeEvent(userId, day),
-    database.select({ postponedOn: profile.rechargePostponedOn }).from(profile).where(eq(profile.userId, userId)),
+    database
+      .select({ postponedOn: profile.rechargePostponedOn, maintenanceKcal: profile.maintenanceKcal })
+      .from(profile)
+      .where(eq(profile.userId, userId)),
   ]);
   if (!targets) return null;
   const sinceDay = lastEvent && lastEvent.day >= rechargeBankStartDay ? lastEvent.day : rechargeBankStartDay;
@@ -43,9 +47,12 @@ export async function getRechargeState(userId: string, day: string) {
           listIncompleteDays(userId, sinceDay, addDays(day, -1)),
         ])
       : [[], []];
+  const maintenanceKcal =
+    settings?.maintenanceKcal ?? (dailyKcal.length > 0 ? await getCurrentMaintenanceKcal(userId, day) : null);
   return rechargeState({
     day,
     targetKcal: targets.kcal,
+    maintenanceKcal,
     dailyKcal,
     incompleteDays,
     events: lastEvent ? [lastEvent] : [],

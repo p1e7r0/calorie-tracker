@@ -135,7 +135,9 @@ export function RechargeCard({
     <p className="mt-6 rounded-xl bg-muted/60 px-3 py-3 text-sm text-muted-foreground">
       {state.bankedKcal > 0
         ? `Ricarica: hai ${formatKcal(state.bankedKcal)} kcal da parte, ne servono altre ${formatKcal(state.missingKcal)} per sbloccarla.`
-        : `Ricarica: avanza ancora ${formatKcal(state.missingKcal)} kcal per sbloccarla.`}
+        : state.bankedKcal < 0
+          ? `Ricarica: hai superato il fabbisogno (${formatKcal(state.maintenanceKcal)} kcal) di ${formatKcal(-state.bankedKcal)} kcal, avanza ancora ${formatKcal(state.missingKcal)} kcal per sbloccarla.`
+          : `Ricarica: avanza ancora ${formatKcal(state.missingKcal)} kcal per sbloccarla.`}
     </p>
   );
 }

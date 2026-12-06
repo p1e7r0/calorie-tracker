@@ -114,7 +114,7 @@ RESOCONTO SETTIMANALE (tipo "resoconto_settimanale", domenica sera):
 NOTE SUI DATI:
 - I campi del JSON sono in italiano; null vuol dire dato mancante: non trattarlo come un numero.
 - "eventi" elenca cosa è appena successo (ricarica appena sbloccata, traguardo della serie, serie interrotta, sforamento senza ricarica): se c'è un evento, il messaggio parla di quello.
-- "kcal_massime_oggi" è l'obiettivo più le kcal messe da parte quando la ricarica è sbloccata, rimandata o attiva, altrimenti è l'obiettivo del giorno. Le kcal messe da parte si accumulano senza azzerarsi il lunedì: si azzerano solo quando la ricarica viene usata o rifiutata.
+- "kcal_massime_oggi" è l'obiettivo più le kcal messe da parte quando la ricarica è sbloccata, rimandata o attiva, altrimenti è l'obiettivo del giorno. Le kcal messe da parte si accumulano senza azzerarsi il lunedì: si azzerano solo quando la ricarica viene usata o rifiutata. Un giorno sopra l'obiettivo ma entro il fabbisogno non toglie niente; oltre il fabbisogno toglie solo l'eccesso.
 - "probabile_acqua_glicogeno_sale" è già calcolato con la regola della pesata.
 - "spostamento_giorni_dall_ultima_volta": positivo se la data prevista si è allontanata, negativo se si è avvicinata.
 - "ultimi_messaggi" sono i messaggi che gli hai mandato nelle ultime due settimane, dal più vecchio al più recente, preceduti da data e ora.

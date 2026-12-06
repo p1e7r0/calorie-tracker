@@ -112,6 +112,7 @@ const recharge: RechargeState = {
   sinceDay: addDays(today, -6),
   bankedKcal: 180,
   missingKcal: 120,
+  maintenanceKcal: 2200,
   bonusKcal: 0,
   dayKcal: 1880,
 };
