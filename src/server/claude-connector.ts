@@ -1325,7 +1325,7 @@ export function createClaudeConnectorServer(userId: string) {
         const deleted = await removeMeasurement(userId, measurementId);
         return textResult({
           deleted: { day: deleted.measuredOn, weightKg: deleted.weightKg },
-          trend: describeWeightTrend(await weights(userId)),
+          trend: describeWeightTrend(await weights(userId), todayIsoDate()),
         });
       } catch (error) {
         return errorResult(error);

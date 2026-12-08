@@ -345,7 +345,7 @@ describe("describeProfile", () => {
 
 describe("describeWeightTrend", () => {
   it("returns nothing without weigh-ins", () => {
-    expect(describeWeightTrend([])).toBeNull();
+    expect(describeWeightTrend([], "2026-10-08")).toBeNull();
   });
 
   it("keeps the last weigh-in of each day and measures the change", () => {
@@ -354,7 +354,7 @@ describe("describeWeightTrend", () => {
       { day: "2026-10-01", value: 82.4 },
       { day: "2026-10-08", value: 82 },
       { day: "2026-10-08", value: 81.6 },
-    ]);
+    ], "2026-10-08");
     expect(trend).toEqual({
       latest: { day: "2026-10-08", kg: 81.6 },
       sevenDayAverageKg: 81.6,
@@ -362,6 +362,16 @@ describe("describeWeightTrend", () => {
       change30Days: { kg: -2.4, sinceDay: "2026-09-01" },
       weeklyChangeKg: null,
     });
+  });
+
+  it("reports the weekly rate of the last four weeks counted from today", () => {
+    const weights = [
+      { day: "2026-10-01", value: 82 },
+      { day: "2026-10-08", value: 81.6 },
+      { day: "2026-10-15", value: 81.2 },
+    ];
+    expect(describeWeightTrend(weights, "2026-10-15")?.weeklyChangeKg).toBe(-0.4);
+    expect(describeWeightTrend(weights, "2026-11-20")?.weeklyChangeKg).toBeNull();
   });
 });
 

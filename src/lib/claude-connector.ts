@@ -369,11 +369,11 @@ function describeChange(change: ReturnType<typeof changeOverDays>) {
   return change ? { kg: roundTwo(change.change), sinceDay: change.fromDay } : null;
 }
 
-export function describeWeightTrend(weights: readonly DatedValue[]) {
+export function describeWeightTrend(weights: readonly DatedValue[], today: string) {
   const daily = lastValuePerDay(weights);
   const latest = daily.at(-1);
   if (!latest) return null;
-  const weeklyChange = observedWeeklyChange(daily, latest.day);
+  const weeklyChange = observedWeeklyChange(daily, today);
   return {
     latest: { day: latest.day, kg: roundOne(latest.value) },
     sevenDayAverageKg: roundOne(movingAverage(daily).at(-1)!.value),
@@ -447,7 +447,7 @@ export function describeProgress({
       note: "Past days of the week without entries or marked as incomplete count as on target.",
     },
     weight: {
-      trend: describeWeightTrend(weights),
+      trend: describeWeightTrend(weights, today),
       inPeriod: lastValuePerDay(weights)
         .filter((weight) => weight.day >= fromDay && weight.day <= today)
         .map((weight) => ({ day: weight.day, kg: roundOne(weight.value) })),

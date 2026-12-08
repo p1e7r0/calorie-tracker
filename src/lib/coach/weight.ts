@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "../nutrition/days";
-import { projectTargetWeight } from "../nutrition/target-weight";
+import { observedWeeklyChange, projectTargetWeight } from "../nutrition/target-weight";
 import { type DatedValue, lastValuePerDay } from "../nutrition/trends";
 
 export const waterSpikeKg = 0.5;
@@ -13,6 +13,7 @@ export type CoachWeight = {
   changeFromPrevious: { kg: number; previousDay: string } | null;
   average7Kg: number | null;
   weeklyTrendKg: number | null;
+  weeklyRateKg: number | null;
   trend: WeightTrendDirection | null;
   likelyWater: boolean;
   target: {
@@ -68,6 +69,7 @@ export function coachWeight({
     changeFromPrevious,
     average7Kg,
     weeklyTrendKg,
+    weeklyRateKg: observedWeeklyChange(daily, today),
     trend,
     likelyWater,
     target: targetKg === null ? null : arrival({ daily, today, targetKg, plannedWeeklyRateKg, previousArrivalDay }),

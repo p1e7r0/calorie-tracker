@@ -6,6 +6,11 @@ import { type DatedValue, lastValuePerDay, movingAverage } from "./trends";
 
 export const targetWeightBounds = { minimum: 30, maximum: 300 };
 export const observedRateWindowDays = 28;
+
+export function observedRateFromDay(weights: readonly DatedValue[], today: string) {
+  const fromDay = addDays(today, -observedRateWindowDays);
+  return lastValuePerDay(weights.filter((weight) => weight.day >= fromDay && weight.day <= today))[0]?.day ?? null;
+}
 const requiredObservedWeighIns = 3;
 const reachedToleranceKg = 0.1;
 const stalledWeeklyRateKg = 0.05;

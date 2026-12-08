@@ -14,6 +14,14 @@ describe("observedWeeklyChange", () => {
     expect(observedWeeklyChange(weeklyWeights([80, 79.6, 79.2, 78.8]), today)).toBeCloseTo(-0.4, 5);
   });
 
+  it("ignores a couple of water retention spikes", () => {
+    const weights = Array.from({ length: 14 }, (_, index) => ({
+      day: addDays(today, -2 * (13 - index)),
+      value: index === 10 || index === 11 ? 81 : 80 - index * 0.1,
+    }));
+    expect(observedWeeklyChange(weights, today)).toBeCloseTo(-0.35, 5);
+  });
+
   it("needs at least three weigh-ins spread over two weeks", () => {
     expect(observedWeeklyChange(weeklyWeights([80, 79.6]), today)).toBeNull();
     expect(

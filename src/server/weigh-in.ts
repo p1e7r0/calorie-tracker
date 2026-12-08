@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { database } from "@/db";
 import { measurement } from "@/db/schema";
 import { describeWeightTrend } from "@/lib/claude-connector";
+import { todayIsoDate } from "@/lib/nutrition/days";
 import { runCoachWeighIn } from "./coach";
 import {
   insertMeasurementOnce,
@@ -54,7 +55,10 @@ async function findSkipped(userId: string, input: Omit<MeasurementInput, "id">, 
 
 export async function weightTrend(userId: string) {
   const measurements = await listMeasurements(userId);
-  return describeWeightTrend(measurements.map((row) => ({ day: row.measuredOn, value: row.weightKg })));
+  return describeWeightTrend(
+    measurements.map((row) => ({ day: row.measuredOn, value: row.weightKg })),
+    todayIsoDate(),
+  );
 }
 
 export async function logWeighIn(userId: string, input: Omit<MeasurementInput, "id">, origin?: WeighInOrigin) {
