@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from "./days";
 import { kcalPerKilogramOfBodyWeight } from "./goals";
+import { lastValuePerDay } from "./trends";
 
 export const adaptiveWindowDays = 28;
 export const requiredLoggedDays = 14;
@@ -32,15 +33,24 @@ export type MaintenanceEstimate =
       excludedIncompleteDays: number;
     };
 
+function median(values: readonly number[]) {
+  const sorted = [...values].sort((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 export function weightSlopePerDay(weights: readonly DatedValue[]) {
-  if (weights.length < 2) return 0;
-  const origin = weights[0].day;
-  const points = weights.map((weight) => ({ x: daysBetween(origin, weight.day), y: weight.value }));
-  const meanX = points.reduce((sum, point) => sum + point.x, 0) / points.length;
-  const meanY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
-  const covariance = points.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0);
-  const variance = points.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
-  return variance === 0 ? 0 : covariance / variance;
+  const daily = lastValuePerDay(weights);
+  if (daily.length < 2) return 0;
+  const origin = daily[0].day;
+  const points = daily.map((weight) => ({ x: daysBetween(origin, weight.day), y: weight.value }));
+  const slopes: number[] = [];
+  for (let first = 0; first < points.length; first++) {
+    for (let second = first + 1; second < points.length; second++) {
+      slopes.push((points[second].y - points[first].y) / (points[second].x - points[first].x));
+    }
+  }
+  return median(slopes);
 }
 
 export function estimateMaintenance({

@@ -360,6 +360,7 @@ describe("describeWeightTrend", () => {
       sevenDayAverageKg: 81.6,
       change7Days: { kg: -0.8, sinceDay: "2026-10-01" },
       change30Days: { kg: -2.4, sinceDay: "2026-09-01" },
+      weeklyChangeKg: null,
     });
   });
 });

@@ -14,7 +14,11 @@ import {
 import { addDays, daysBetween, formatElapsed, formatShortDay } from "@/lib/nutrition/days";
 import { formatDecimal, formatSignedDecimal } from "@/lib/nutrition/format";
 import type { GoalType } from "@/lib/nutrition/goals";
-import { describeTargetWeightProjection, projectTargetWeight } from "@/lib/nutrition/target-weight";
+import {
+  describeTargetWeightProjection,
+  observedWeeklyChange,
+  projectTargetWeight,
+} from "@/lib/nutrition/target-weight";
 import { changeOverDays, lastValuePerDay, movingAverage } from "@/lib/nutrition/trends";
 import { cn } from "@/lib/utils";
 import type { MeasurementView } from "@/server/measurements";
@@ -77,6 +81,7 @@ export function BodyProgress({
     }))
     .filter((point) => point.day >= fromDay);
   const latest = series.at(-1);
+  const weeklyChange = observedWeeklyChange(series, today);
   const change = changeOverDays(series, 30);
   const unitSuffix = unit ? ` ${unit}` : "";
   const showsTargetWeight = metricKey === "weightKg" && targetWeight !== null && targetWeight.goal !== "maintain";
@@ -117,7 +122,9 @@ export function BodyProgress({
             <span className="ml-1 text-base font-medium text-muted-foreground">{unit}</span>
           </p>
           <p className="text-sm text-muted-foreground">
-            {change
+            {weeklyChange !== null
+              ? `${formatSignedDecimal(weeklyChange)}${unitSuffix} a settimana nelle ultime 4 settimane`
+              : change
               ? `${formatSignedDecimal(change.change)}${unitSuffix} ${formatElapsed(daysBetween(change.fromDay, latest!.day))}, dal ${formatShortDay(change.fromDay)}`
               : latest
                 ? `Ultima misurazione ${formatShortDay(latest.day)}`
