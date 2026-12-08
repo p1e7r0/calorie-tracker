@@ -78,6 +78,7 @@ describe("coachWeight", () => {
       changeFromPrevious: null,
       average7Kg: null,
       weeklyTrendKg: null,
+      weeklyRateKg: null,
       trend: null,
       likelyWater: false,
       target: null,

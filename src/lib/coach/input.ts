@@ -218,7 +218,9 @@ function weightInput(weight: CoachWeight, today: string) {
           ? daysBetween(weight.changeFromPrevious.previousDay, weight.lastWeighIn.day)
           : null,
       media_7_giorni_kg: weight.average7Kg === null ? null : roundKg(weight.average7Kg),
-      trend_settimanale_kg: weight.weeklyTrendKg === null ? null : roundKg(weight.weeklyTrendKg),
+      ritmo_settimanale_kg: weight.weeklyRateKg === null ? null : roundKg(weight.weeklyRateKg),
+      media_7_giorni_rispetto_alla_settimana_prima_kg:
+        weight.weeklyTrendKg === null ? null : roundKg(weight.weeklyTrendKg),
       trend: weight.trend === null ? null : trendLabels[weight.trend],
       probabile_acqua_glicogeno_sale: weight.likelyWater,
     },

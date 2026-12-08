@@ -16,6 +16,7 @@ import { formatDecimal, formatSignedDecimal } from "@/lib/nutrition/format";
 import type { GoalType } from "@/lib/nutrition/goals";
 import {
   describeTargetWeightProjection,
+  observedRateFromDay,
   observedWeeklyChange,
   projectTargetWeight,
 } from "@/lib/nutrition/target-weight";
@@ -82,6 +83,7 @@ export function BodyProgress({
     .filter((point) => point.day >= fromDay);
   const latest = series.at(-1);
   const weeklyChange = observedWeeklyChange(series, today);
+  const weeklyChangeFromDay = observedRateFromDay(series, today);
   const change = changeOverDays(series, 30);
   const unitSuffix = unit ? ` ${unit}` : "";
   const showsTargetWeight = metricKey === "weightKg" && targetWeight !== null && targetWeight.goal !== "maintain";
@@ -123,7 +125,7 @@ export function BodyProgress({
           </p>
           <p className="text-sm text-muted-foreground">
             {weeklyChange !== null
-              ? `${formatSignedDecimal(weeklyChange)}${unitSuffix} a settimana nelle ultime 4 settimane`
+              ? `${formatSignedDecimal(weeklyChange)}${unitSuffix} a settimana, dal ${formatShortDay(weeklyChangeFromDay!)}`
               : change
               ? `${formatSignedDecimal(change.change)}${unitSuffix} ${formatElapsed(daysBetween(change.fromDay, latest!.day))}, dal ${formatShortDay(change.fromDay)}`
               : latest

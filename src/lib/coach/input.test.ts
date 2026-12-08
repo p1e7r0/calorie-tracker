@@ -136,6 +136,7 @@ describe("buildCoachInput", () => {
         changeFromPrevious: { kg: 0.6, previousDay: "2026-11-07" },
         average7Kg: 80.31,
         weeklyTrendKg: -0.42,
+        weeklyRateKg: -0.35,
         trend: "down",
         likelyWater: true,
         target: { kg: 75, arrivalDay: "2027-03-14", reason: "observed", shiftDays: 6 },

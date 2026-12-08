@@ -168,6 +168,7 @@ async function main() {
         changeFromPrevious: { kg: 0.6, previousDay: addDays(today, -1) },
         average7Kg: 81.1,
         weeklyTrendKg: -0.3,
+        weeklyRateKg: -0.3,
         trend: "down",
         likelyWater: true,
         target: { kg: 76, arrivalDay: addDays(today, 120), reason: "observed", shiftDays: 4 },
