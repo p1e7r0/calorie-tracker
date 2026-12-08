@@ -10,6 +10,7 @@ import { addDays } from "@/lib/nutrition/days";
 import { mealLabels, type MealType } from "@/lib/nutrition/meals";
 import { type Nutrients, roundNutrients, sumNutrients } from "@/lib/nutrition/nutrients";
 import { isStoredMealOld, type StorageLocation, storedMealAgeDays } from "@/lib/nutrition/stored-meals";
+import { observedWeeklyChange } from "@/lib/nutrition/target-weight";
 import { changeOverDays, type DatedValue, lastValuePerDay, movingAverage } from "@/lib/nutrition/trends";
 import { weeklyBudget } from "@/lib/nutrition/weekly-budget";
 import type { RechargeState } from "./coach/recharge";
@@ -30,7 +31,7 @@ Foods and recipes you create stay in the user's catalog and are reused for every
 - Call create_food only with values the user gives you (numbers or a photo of the nutrition label), or when the user explicitly asks you to save your own estimate. Values are per 100 g (or 100 ml), as on the label. Search first to avoid duplicates. Otherwise log a quick item. Tell the user about any warning in the result.
 - For create_recipe, search every ingredient as a raw item and use raw weights. Ask the user for the cooked weight of the whole dish: without it the values per 100 g refer to the raw weight, and the recipe can be logged reliably only by servings. When the user gives the weight of one serving instead of the number of servings, pass servingGrams: one serving then always weighs that much and the number of servings follows from the cooked weight. A recipe the user already saved (a sauce, a dough, a broth) can be an ingredient of another recipe: pass its recipeId with the cooked grams that go into the dish. Its values are frozen when it is added, so the user can change or delete it afterwards; in update_recipe keep the ingredientId from get_recipe to keep those values, or drop it to take the current ones.
 When the user ate the same as another day or meal («come ieri a pranzo»), call copy_meal instead of searching the foods again.
-Call log_weight when the user tells you their weight. For questions about how the user is doing, call get_progress: it returns daily totals, averages, the weekly budget, the weight trend and the adaptive estimate of maintenance kcal. Do not read a trend into less than a week of data.
+Call log_weight when the user tells you their weight. For questions about how the user is doing, call get_progress: it returns daily totals, averages, the weekly budget, the weight trend and the adaptive estimate of maintenance kcal. The weekly weight change in the trend is the robust rate of the last four weeks: the app shows the same number and uses it for the target weight date and the maintenance estimate. Do not read a trend into less than a week of data.
 Days are ISO dates in the Europe/Rome time zone and default to today. Meals are breakfast (colazione), lunch (pranzo), dinner (cena) and snack (spuntini); when the user does not say which, log_meal picks one from the current time.
 Ask before logging only when the description is really ambiguous.
 You can also change almost everything the user can change in the app:
@@ -372,11 +373,13 @@ export function describeWeightTrend(weights: readonly DatedValue[]) {
   const daily = lastValuePerDay(weights);
   const latest = daily.at(-1);
   if (!latest) return null;
+  const weeklyChange = observedWeeklyChange(daily, latest.day);
   return {
     latest: { day: latest.day, kg: roundOne(latest.value) },
     sevenDayAverageKg: roundOne(movingAverage(daily).at(-1)!.value),
     change7Days: describeChange(changeOverDays(daily, 7)),
     change30Days: describeChange(changeOverDays(daily, 30)),
+    weeklyChangeKg: weeklyChange === null ? null : roundTwo(weeklyChange),
   };
 }
 

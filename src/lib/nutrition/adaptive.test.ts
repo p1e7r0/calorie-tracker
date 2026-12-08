@@ -9,9 +9,28 @@ function intakes(days: number, kcal: number) {
 }
 
 describe("weightSlopePerDay", () => {
-  it("fits a straight line through the weigh-ins", () => {
+  it("follows weigh-ins on a straight line", () => {
     const weights = [
       { day: "2026-10-01", value: 90 },
+      { day: "2026-10-08", value: 89.3 },
+      { day: "2026-10-15", value: 88.6 },
+    ];
+    expect(weightSlopePerDay(weights)).toBeCloseTo(-0.1, 5);
+  });
+
+  it("is not pulled by a water retention spike", () => {
+    const steady = Array.from({ length: 15 }, (_, index) => ({
+      day: addDays("2026-10-01", index * 2),
+      value: 90 - index * 0.2,
+    }));
+    const spiked = steady.map((weight, index) => (index >= 11 && index <= 12 ? { ...weight, value: 90 } : weight));
+    expect(weightSlopePerDay(spiked)).toBeCloseTo(-0.1, 5);
+  });
+
+  it("keeps the last weigh-in of each day", () => {
+    const weights = [
+      { day: "2026-10-01", value: 90 },
+      { day: "2026-10-08", value: 95 },
       { day: "2026-10-08", value: 89.3 },
       { day: "2026-10-15", value: 88.6 },
     ];
