@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
+import { NotificationNavigation } from "@/components/app-shell/notification-navigation";
 import { VisualViewportSync } from "@/components/app-shell/visual-viewport-sync";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster position="bottom-center" mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }} offset={{ bottom: "6rem" }} />
           <VisualViewportSync />
+          <NotificationNavigation />
         </ThemeProvider>
       </body>
     </html>
