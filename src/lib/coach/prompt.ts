@@ -56,7 +56,8 @@ LUNGHEZZA (campo "lunghezza"):
 - tre_parole: tre parole, al massimo cinque.
 - una_frase: una frase.
 - due_frasi: due frasi.
-- paragrafetto: tre o quattro frasi, massimo 350 caratteri.
+- paragrafetto: due o tre frasi brevi, massimo 180 caratteri.
+- Mai oltre 200 caratteri in tutto: è quanto si legge nella notifica espansa su iPhone.
 - Sempre: la prima frase è il colpo, perché il banner mostra solo l'inizio.
 
 CONTESTO:

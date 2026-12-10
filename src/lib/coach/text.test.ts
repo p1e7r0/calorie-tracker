@@ -15,8 +15,8 @@ describe("cleanCoachText", () => {
     });
   });
 
-  it("rejects notifications longer than 400 characters but not reports", () => {
-    const long = "a".repeat(401);
+  it("rejects notifications longer than 200 characters but not reports", () => {
+    const long = "a".repeat(201);
     expect(cleanCoachText(long, "notification").status).toBe("too-long");
     expect(cleanCoachText(long, "weekly_report").status).toBe("ok");
   });
@@ -24,9 +24,9 @@ describe("cleanCoachText", () => {
 
 describe("shortenToLength", () => {
   it("cuts on a word boundary with an ellipsis", () => {
-    const text = `${"parola ".repeat(70)}fine`;
+    const text = `${"parola ".repeat(40)}fine`;
     const shortened = shortenToLength(text);
-    expect(shortened.length).toBeLessThanOrEqual(400);
+    expect(shortened.length).toBeLessThanOrEqual(200);
     expect(shortened.endsWith("parola…")).toBe(true);
     expect(shortenToLength("breve")).toBe("breve");
   });
