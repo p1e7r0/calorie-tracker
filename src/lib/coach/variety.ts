@@ -4,10 +4,10 @@ import { isoWeekday } from "../reminders";
 export const coachTones = ["secco", "deluso", "finto_entusiasta"] as const;
 export type CoachTone = (typeof coachTones)[number];
 
-export const coachLengths = ["tre_parole", "una_frase", "due_frasi", "paragrafetto"] as const;
+export const coachLengths = ["tre_parole", "una_frase", "due_frasi"] as const;
 export type CoachLength = (typeof coachLengths)[number];
 
-const lengthWeights: Record<CoachLength, number> = { tre_parole: 0.15, una_frase: 0.45, due_frasi: 0.3, paragrafetto: 0.1 };
+const lengthWeights: Record<CoachLength, number> = { tre_parole: 0.2, una_frase: 0.55, due_frasi: 0.25 };
 
 export const weeklyFormats = ["pagella", "premiazione", "rapporto_disciplinare", "processo"] as const;
 export type WeeklyFormat = (typeof weeklyFormats)[number];

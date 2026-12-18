@@ -52,10 +52,8 @@ const eventLabels: Record<CoachEvent["kind"], string> = {
 export const coachFormats = [
   "battuta_secca",
   "domanda_retorica",
-  "rapporto_militare",
   "confronto_assurdo",
   "finta_ammirazione",
-  "sentenza",
 ] as const;
 export type CoachFormat = (typeof coachFormats)[number];
 
