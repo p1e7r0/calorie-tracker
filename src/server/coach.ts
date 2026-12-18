@@ -153,7 +153,7 @@ async function generateText(system: string, input: object, kind: CoachMessageKin
   const retry = cleanCoachText(
     await writeCoachText({
       system,
-      content: `${content}\n\nLa versione precedente era lunga ${first.text.length} caratteri: «${first.text}». Riscrivila in massimo ${notificationMaximumLength} caratteri.`,
+      content: `${content}\n\nLa versione precedente era lunga ${first.text.length} caratteri: «${first.text}». Riscrivila più semplice, in massimo ${notificationMaximumLength} caratteri.`,
     }),
     kind,
   );
@@ -357,7 +357,7 @@ async function deliverCoachMessage({
     const result = await generateText(system, input, kind);
     if (result.status === "skip") return "skip";
     text = result.text;
-    const delivery = await sendPushToUsers([userId], () => ({ title: coachTitles[kind], body: text, url: coachUrl }));
+    const delivery = await sendPushToUsers([userId], () => ({ title: coachTitles[kind], body: shortenToLength(text), url: coachUrl }));
     sent = delivery.sent > 0;
   } catch (error) {
     await database.delete(coachMessage).where(eq(coachMessage.id, claimedId));

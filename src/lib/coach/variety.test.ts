@@ -23,8 +23,8 @@ describe("pickLength", () => {
   it("maps the random draw onto the weighted lengths", () => {
     expect(pickLength(0)).toBe("tre_parole");
     expect(pickLength(0.3)).toBe("una_frase");
-    expect(pickLength(0.7)).toBe("due_frasi");
-    expect(pickLength(0.95)).toBe("paragrafetto");
+    expect(pickLength(0.8)).toBe("due_frasi");
+    expect(pickLength(0.999)).toBe("due_frasi");
   });
 });
 

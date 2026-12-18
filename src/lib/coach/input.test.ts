@@ -120,7 +120,7 @@ describe("buildCoachInput", () => {
       ],
       moment: "dopo_pasto",
       justLoggedMeal: "lunch",
-      format: "sentenza",
+      format: "confronto_assurdo",
       variety: {
         tono: "deluso",
         lunghezza: "una_frase",
@@ -150,7 +150,7 @@ describe("buildCoachInput", () => {
     expect(input).toMatchObject({
       tipo: "notifica",
       momento: "dopo_pasto",
-      formato: "sentenza",
+      formato: "confronto_assurdo",
       tono: "deluso",
       lunghezza: "una_frase",
       contesto: { weekend: true, fascia: "pranzo" },
@@ -205,7 +205,8 @@ describe("coachSystemPrompt", () => {
     const prompt = coachSystemPrompt({ name: "Pietro", targetKcal: 1700, targetProteinG: 140, targetWeightKg: 75 });
     expect(prompt).toContain("Sei il coach alimentare di Pietro");
     expect(prompt).toContain("(1700 kcal, 140 g proteine)");
-    expect(prompt).toContain("Cita la data prevista di arrivo a 75 kg.");
+    expect(prompt).toContain("la data prevista di arrivo a 75 kg si è spostata");
+    expect(prompt).toContain("mai oltre 140 caratteri");
     expect(prompt).not.toContain("Skyr");
     expect(prompt).not.toContain("mai il corpo");
     expect(coachSystemPrompt({ name: "Anna", targetKcal: 1800, targetProteinG: 120, targetWeightKg: null })).toContain(
@@ -218,7 +219,7 @@ describe("storedCoachInput", () => {
   it("drops what can be rebuilt from other rows and keeps the rest", () => {
     const input = {
       tipo: "notifica",
-      formato: "sentenza",
+      formato: "confronto_assurdo",
       tono: "secco",
       record: { proteine_massime: true, kcal_massime: false, serie_piu_lunga: false },
       ultimi_messaggi: ["2026-12-05 21:00: Complimenti."],
@@ -226,7 +227,7 @@ describe("storedCoachInput", () => {
     } as unknown as Parameters<typeof storedCoachInput>[0];
     expect(storedCoachInput(input)).toEqual({
       tipo: "notifica",
-      formato: "sentenza",
+      formato: "confronto_assurdo",
       tono: "secco",
       record: { proteine_massime: true, kcal_massime: false, serie_piu_lunga: false },
     });

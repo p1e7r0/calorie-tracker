@@ -15,18 +15,19 @@ describe("cleanCoachText", () => {
     });
   });
 
-  it("rejects notifications longer than 400 characters but not reports", () => {
-    const long = "a".repeat(401);
+  it("rejects notifications and weigh-ins longer than 140 characters but not reports", () => {
+    const long = "a".repeat(141);
     expect(cleanCoachText(long, "notification").status).toBe("too-long");
+    expect(cleanCoachText(long, "weigh_in").status).toBe("too-long");
     expect(cleanCoachText(long, "weekly_report").status).toBe("ok");
   });
 });
 
 describe("shortenToLength", () => {
   it("cuts on a word boundary with an ellipsis", () => {
-    const text = `${"parola ".repeat(70)}fine`;
+    const text = `${"parola ".repeat(30)}fine`;
     const shortened = shortenToLength(text);
-    expect(shortened.length).toBeLessThanOrEqual(400);
+    expect(shortened.length).toBeLessThanOrEqual(140);
     expect(shortened.endsWith("parola…")).toBe(true);
     expect(shortenToLength("breve")).toBe("breve");
   });

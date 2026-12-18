@@ -1,6 +1,6 @@
 import type { CoachMessageKind } from "./input";
 
-export const notificationMaximumLength = 400;
+export const notificationMaximumLength = 140;
 
 export type CoachText = { status: "skip" } | { status: "too-long"; text: string } | { status: "ok"; text: string };
 
@@ -11,7 +11,7 @@ export function cleanCoachText(raw: string, kind: CoachMessageKind): CoachText {
     .replace(/\s+/g, " ")
     .trim();
   if (text === "" || /^skip\.?$/i.test(text)) return { status: "skip" };
-  if (kind === "notification" && text.length > notificationMaximumLength) return { status: "too-long", text };
+  if (kind !== "weekly_report" && text.length > notificationMaximumLength) return { status: "too-long", text };
   return { status: "ok", text };
 }
 
